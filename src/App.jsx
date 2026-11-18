@@ -1,0 +1,81 @@
+import { createContext, lazy, useContext, useEffect, useState } from 'react';
+import { Navigate, Route, Routes } from 'react-router-dom';
+import { onAuthStateChanged } from 'firebase/auth';
+import { auth, configured, logOut } from './services/firebase';
+import { getAdmin } from './services/data';
+import Layout from './components/Layout';
+import LoginPage from './pages/LoginPage';
+import SetupPage from './pages/SetupPage';
+
+// Pages load on first visit, so the login screen and dashboard open quickly.
+const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const ContentListPage = lazy(() => import('./pages/ContentListPage'));
+const ContentEditorPage = lazy(() => import('./pages/ContentEditorPage'));
+const QueuePage = lazy(() => import('./pages/QueuePage'));
+const ReportsPage = lazy(() => import('./pages/ReportsPage'));
+const AppConfigPage = lazy(() => import('./pages/AppConfigPage'));
+const AdminsPage = lazy(() => import('./pages/AdminsPage'));
+const AuditPage = lazy(() => import('./pages/AuditPage'));
+const HomeScreenPage = lazy(() => import('./pages/HomeScreenPage'));
+const PushPage = lazy(() => import('./pages/PushPage'));
+const ReviewPage = lazy(() => import('./pages/ReviewPage'));
+const MediaPage = lazy(() => import('./pages/MediaPage'));
+const UsersPage = lazy(() => import('./pages/UsersPage'));
+const PopulationPage = lazy(() => import('./pages/PopulationPage'));
+const GaushalaPage = lazy(() => import('./pages/GaushalaPage'));
+const SettingsPage = lazy(() => import('./pages/SettingsPage'));
+
+const Session = createContext(null);
+export const useSession = () => useContext(Session);
+
+export default function App() {
+  const [session, setSession] = useState({ loading: configured, user: null, admin: null, error: null });
+
+  useEffect(() => {
+    if (!configured) return undefined;
+    return onAuthStateChanged(auth, async user => {
+      if (!user) {
+        setSession(s => ({ loading: false, user: null, admin: null, error: s.error }));
+        return;
+      }
+      const admin = await getAdmin(user.uid).catch(() => null);
+      if (!admin) {
+        await logOut();
+        setSession({ loading: false, user: null, admin: null, error: `This account is not an admin. Ask a Super Admin to add UID ${user.uid}.` });
+        return;
+      }
+      setSession({ loading: false, user, admin, error: null });
+    });
+  }, []);
+
+  if (!configured) return <SetupPage />;
+  if (session.loading) return <div className="center muted">Loading…</div>;
+  if (!session.user) return <LoginPage error={session.error} />;
+
+  return (
+    <Session.Provider value={session}>
+      <Routes>
+        <Route element={<Layout />}>
+          <Route index element={<DashboardPage />} />
+          <Route path="content" element={<ContentListPage />} />
+          <Route path="content/new" element={<ContentEditorPage />} />
+          <Route path="content/:id" element={<ContentEditorPage />} />
+          <Route path="review" element={<ReviewPage />} />
+          <Route path="media" element={<MediaPage />} />
+          <Route path="users" element={<UsersPage />} />
+          <Route path="population" element={<PopulationPage />} />
+          <Route path="gaushala" element={<GaushalaPage />} />
+          <Route path="queue" element={<QueuePage />} />
+          <Route path="reports" element={<ReportsPage />} />
+          <Route path="home-screen" element={<HomeScreenPage />} />
+          <Route path="push" element={<PushPage />} />
+          <Route path="config" element={<AppConfigPage />} />
+          <Route path="admins" element={<AdminsPage />} />
+          <Route path="audit" element={<AuditPage />} />
+          <Route path="settings" element={<SettingsPage />} />
+          <Route path="*" element={<Navigate to="/" replace />} />
+        </Route>
+      </Routes>
+    </Session.Provider>
+  );
+}

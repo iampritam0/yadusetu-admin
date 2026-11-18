@@ -1,0 +1,78 @@
+// Turns the editor's form into the item shape the Android app renders (same fields as the app's
+// bundled data in app/src/data), plus the source records it cites. Used when publishing.
+export const TYPES = {
+  article: { label: 'Article (history, culture, seva…)', modules: ['history', 'culture', 'seva', 'ahirRegiment', 'achievements'] },
+  personality: { label: 'Person', modules: ['personalities'] },
+  news: { label: 'News (summary + link)', modules: ['news'] },
+  event: { label: 'Event', modules: ['events'] },
+};
+export const EVIDENCE = { tradition: 'Tradition', record: 'Official record', scholarly: "Historian's view", epic: 'Epic narrative' };
+
+const nonEmpty = b => b && (b.en?.trim() || b.hi?.trim());
+const fill = b => ({ en: b?.en?.trim() || b?.hi?.trim() || '', hi: b?.hi?.trim() || b?.en?.trim() || '' });
+
+const PHONE = /^\+?[0-9 -]{8,15}$/;
+const fmt = (iso, locale) => new Date(`${iso}T00:00:00`).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' });
+
+// Gaushala re-verification (Phase 9): only the verification and contacts of a bundled listing change.
+function verificationChecks(form) {
+  const v = form.verification ?? {};
+  const c = form.contacts ?? {};
+  return [
+    ['Verification date (not in the future)', Boolean(v.on) && v.on <= new Date().toISOString().slice(0, 10)],
+    ['Registration or address checked', Boolean(v.registration || v.address)],
+    ['Phone numbers look right (or empty)', [c.phone, c.whatsapp].every(n => !n || PHONE.test(n))],
+    ['Website starts with https:// (or empty)', !c.website || /^https:\/\/\S+$/.test(c.website)],
+    ['Contacts only after the phone was checked', !(c.phone || c.whatsapp) || Boolean(v.phone)],
+  ];
+}
+
+export function checklist(form) {
+  if (form.type === 'gaushalaVerification') return verificationChecks(form);
+  const checks = [
+    ['Title in Hindi and English', Boolean(form.title?.en?.trim() && form.title?.hi?.trim())],
+    ['At least one source with a link', (form.sources ?? []).some(s => s.title?.trim() && /^https?:\/\//.test(s.url ?? ''))],
+    ['Evidence label chosen', form.type !== 'article' || Boolean(form.evidence)],
+    ['Body has at least one paragraph', (form.body ?? []).some(nonEmpty)],
+    ['Image has credit and licence (or no image)', !form.image?.uri || Boolean(form.image.credit?.trim() && form.image.licence?.trim())],
+  ];
+  if (form.type === 'personality') {
+    checks.push(['Community stated by a cited source (or left untagged)', !form.identityTagged || Boolean(form.identitySourceIndex !== '' && form.sources?.[form.identitySourceIndex])]);
+  }
+  if (form.type === 'news') checks.push(['Original article link', /^https?:\/\//.test(form.originalUrl ?? '')]);
+  if (form.type === 'event') checks.push(['Event date', Boolean(form.eventDate)]);
+  return checks;
+}
+
+export function toAppItem(form) {
+  if (form.type === 'gaushalaVerification') {
+    const v = form.verification;
+    const clean = n => (n ? String(n).replace(/[ -]/g, '') : null);
+    // A partial item: the app merges it onto the bundled listing with the same id.
+    const item = {
+      id: form.id,
+      module: 'gaushala',
+      verified: true,
+      verification: { on: v.on, at: { en: fmt(v.on, 'en-IN'), hi: fmt(v.on, 'hi-IN') }, registration: Boolean(v.registration), phone: Boolean(v.phone), address: Boolean(v.address), photos: Boolean(v.photos) },
+      contacts: { phone: clean(form.contacts?.phone), whatsapp: clean(form.contacts?.whatsapp), website: form.contacts?.website || null },
+    };
+    return { item, sources: [] };
+  }
+  const sources = (form.sources ?? [])
+    .filter(s => s.title?.trim() && s.url?.trim())
+    .map((s, i) => ({ id: `adm-${form.id}-${i}`, kind: s.kind || 'web', title: { en: s.title, hi: s.title }, publisher: s.publisher || '', year: s.year || 'Online', url: s.url }));
+  const body = (form.body ?? []).filter(nonEmpty).map(fill);
+  const common = { id: form.id, module: form.module, category: form.category || undefined, tone: 'warm', minutes: Math.max(1, Math.round(body.reduce((n, p) => n + p.en.length, 0) / 1100)), sourceIds: sources.map(s => s.id), relatedIds: [], verified: true };
+  const image = form.image?.uri ? { uri: form.image.uri, credit: form.image.credit, licence: form.image.licence, page: form.image.page || form.image.uri, isIllustration: Boolean(form.image.isIllustration) } : undefined;
+  let item;
+  if (form.type === 'personality') {
+    item = { ...common, type: 'personality', status: form.status || null, name: fill(form.title), role: fill(form.summary), bio: body, photo: image ?? null, identitySourceId: form.identityTagged ? sources[form.identitySourceIndex]?.id ?? null : null, knownFor: [], career: [], awards: [], officialLinks: [] };
+  } else if (form.type === 'news') {
+    item = { ...common, type: 'news', icon: 'news', title: fill(form.title), summary: fill(form.summary), time: fill(form.time), body, original: { publisher: form.originalPublisher || '', title: form.title?.en || '', url: form.originalUrl, publishedAt: fill(form.time), addedAt: { en: new Date().toDateString(), hi: new Date().toDateString() } } };
+  } else if (form.type === 'event') {
+    item = { ...common, type: 'event', icon: 'calendar', title: fill(form.title), summary: fill(form.summary), body, event: { start: form.eventDate, status: new Date(form.eventDate) > new Date() ? 'upcoming' : 'past', venue: fill(form.venue), organiser: fill(form.organiser), query: form.venue?.en || '' } };
+  } else {
+    item = { ...common, type: 'article', icon: 'scroll', era: 'modern', evidence: form.evidence, title: fill(form.title), summary: fill(form.summary), body, image };
+  }
+  return { item, sources };
+}
