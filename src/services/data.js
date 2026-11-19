@@ -6,8 +6,10 @@ import { toAppItem } from './appItem';
 
 export const MODULES = ['history', 'personalities', 'ahirRegiment', 'population', 'gaushala', 'culture', 'achievements', 'seva', 'events', 'news'];
 // Plain names for the app's sections.
-export const MODULE_NAMES = { history: 'History', personalities: 'Personalities', ahirRegiment: 'Ahir Regiment', population: 'Population', gaushala: 'Gaushala', culture: 'Culture', achievements: 'Achievements', seva: 'Seva', events: 'Events', news: 'News' };
+export const MODULE_NAMES = { battles: 'Historical Battles', history: 'History', personalities: 'Personalities', ahirRegiment: 'Ahir Regiment', population: 'Population', gaushala: 'Gaushala', culture: 'Culture', achievements: 'Achievements', seva: 'Seva', events: 'Events', news: 'News' };
 export const moduleName = key => MODULE_NAMES[key] ?? key;
+// Sections whose items the panel edits (App items): the app's sections plus Historical Battles.
+export const CONTENT_MODULES = [...MODULES.filter(m => m !== 'population'), 'battles'];
 // Three admin roles (firebase/firestore.rules enforces the same):
 //   super    everything: settings, branding, ads, roles, removing accounts, deleting
 //   master   approves and publishes, Home screen, special days, push, texts, blocks users

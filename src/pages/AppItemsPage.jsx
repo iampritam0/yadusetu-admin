@@ -3,12 +3,12 @@
 import { Tr } from '../i18n';
 import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import { MODULES, getCatalog, listContent } from '../services/data';
+import { CONTENT_MODULES, getCatalog, listContent, moduleName } from '../services/data';
 import { Loadable, StatusPill, useLoad } from '../components/ui';
 import { label } from '../components/FieldEditor';
 
 const SHOWN = 200;
-const ITEM_MODULES = MODULES.filter(m => m !== 'population');
+const ITEM_MODULES = CONTENT_MODULES;
 
 async function loadSection(module) {
   const [catalog, saved] = await Promise.all([getCatalog(module), listContent({ module })]);
@@ -39,7 +39,7 @@ export default function AppItemsPage() {
         <select value={module} onChange={e => setParams({ module: e.target.value })}>
           {ITEM_MODULES.map(m => (
             <option key={m} value={m}>
-              {label(m)}
+              {moduleName(m)}
             </option>
           ))}
         </select>

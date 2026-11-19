@@ -180,6 +180,19 @@ export function FieldEditor({ name, value, template, onChange, depth = 0 }) {
       </div>
     );
   }
+  if (key === 'origin') {
+    // Historical Battles chapters: the app shows "Draft, not yet reviewed" until this is "reviewed".
+    return (
+      <div className="field">
+        <label>Checked by a person?</label>
+        <select value={value ?? ''} onChange={e => onChange(e.target.value)}>
+          <option value="ai-draft">No: AI-assisted draft (the app shows "not yet reviewed")</option>
+          <option value="reviewed">Yes: reviewed by our team</option>
+          {value && !['ai-draft', 'reviewed'].includes(value) ? <option value={value}>{value}</option> : null}
+        </select>
+      </div>
+    );
+  }
   if (key === 'tone') {
     return (
       <div className="field">

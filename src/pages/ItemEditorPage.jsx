@@ -16,7 +16,7 @@ import { clearLocalDraft, loadLocalDraft, saveLocalDraft } from '../services/loc
 import { ask, Notice } from '../components/feedback';
 
 const KEEP_ON_COPY = ['icon', 'tone', 'category', 'era', 'evidence', 'status'];
-const PREFIX = { history: 'h', personalities: 'p', ahirRegiment: 'ar', gaushala: 'g', culture: 'c', achievements: 'a', seva: 's', events: 'e', news: 'n' };
+const PREFIX = { battles: 'k', history: 'h', personalities: 'p', ahirRegiment: 'ar', gaushala: 'g', culture: 'c', achievements: 'a', seva: 's', events: 'e', news: 'n' };
 
 // A new item shaped like `template`: same fields, empty values, a few settings kept.
 export function newFrom(template, { module, type, copy = false }) {
