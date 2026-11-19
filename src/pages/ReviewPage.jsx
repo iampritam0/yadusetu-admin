@@ -1,13 +1,14 @@
 // Review and approval (Phase 12 items 16–17): items sent to review, what changed against the
 // published version, the publish checklist, and Approve & publish / Return with a note.
 import { Tr } from '../i18n';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../App';
-import { approveAndPublish, can, listInReview, returnToAuthor } from '../services/data';
+import { approveAndPublish, can, getAppItem, getFullModule, listInReview, rawForm, returnToAuthor } from '../services/data';
 import { checklist } from '../services/appItem';
 import { compareForms, diffWords } from '../services/diff';
 import { Loadable, useLoad, when } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
 
 function Diff({ before, after }) {
   return (
@@ -22,7 +23,14 @@ function Diff({ before, after }) {
 function ReviewDetail({ row, onDone }) {
   const { admin, user } = useSession();
   const form = useMemo(() => JSON.parse(row.json), [row.json]);
-  const published = useMemo(() => (row.publishedJson ? JSON.parse(row.publishedJson) : null), [row.publishedJson]);
+  const [appVersion, setAppVersion] = useState(null);
+  // An app item (or a section's categories) never published from the panel is compared with the app's own version.
+  useEffect(() => {
+    if (row.publishedJson) return;
+    if (form.raw) getAppItem(form.module, form.id).then(item => item && setAppVersion(rawForm(item))).catch(() => {});
+    if (form.type === 'moduleMeta') getFullModule(form.module).then(full => setAppVersion({ type: 'moduleMeta', categories: full.categories, timeline: full.timeline })).catch(() => {});
+  }, [row.publishedJson, form]);
+  const published = useMemo(() => (row.publishedJson ? JSON.parse(row.publishedJson) : appVersion), [row.publishedJson, appVersion]);
   const fields = useMemo(() => compareForms(published, form), [published, form]);
   const checks = checklist(form);
   const ready = checks.every(([, ok]) => ok);
@@ -31,10 +39,10 @@ function ReviewDetail({ row, onDone }) {
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
-  const [showAll, setShowAll] = useState(!published);
+  const [showAll, setShowAll] = useState(false);
 
   const act = async kind => {
-    if (kind === 'approve' && !window.confirm(`Approve "${form.title?.en}" and publish ${form.module} to every phone?`)) return;
+    if (kind === 'approve' && !await ask(`Approve "${form.title?.en}" and publish ${form.module} to every phone?`)) return;
     setBusy(true);
     try {
       if (kind === 'approve') {
@@ -57,12 +65,12 @@ function ReviewDetail({ row, onDone }) {
       <div className="card">
         <div className="row between">
           <h2>{form.title?.en || form.id}</h2>
-          <Link to={form.type === 'gaushalaVerification' ? '/gaushala' : `/content/${encodeURIComponent(form.id)}`} className="btn small">
+          <Link to={form.type === 'gaushalaVerification' ? '/gaushala' : form.raw ? `/items/${form.module}/${encodeURIComponent(form.id)}` : form.type === 'moduleMeta' ? `/categories?module=${form.module}` : `/content/${encodeURIComponent(form.id)}`} className="btn small">
             Open in editor
           </Link>
         </div>
         <p className="muted small">
-          {published ? 'Edit of a published item: changes are highlighted.' : 'New item: nothing published before.'} Last saved {when(row.updatedAt)}.
+          {row.publishedJson ? 'Edit of a published item: changes are highlighted.' : published ? "Edit of the app's own version: changes are highlighted." : 'New item: nothing published before.'} Last saved {when(row.updatedAt)}.
         </p>
         {published ? (
           <label className="switch small">
@@ -106,7 +114,7 @@ function ReviewDetail({ row, onDone }) {
         ) : (
           <p className="muted small">Reviewers and super admins approve items.</p>
         )}
-        {message ? <p className="ok">{message}</p> : null}
+        <Notice text={message} />
       </aside>
     </div>
   );
@@ -122,7 +130,7 @@ export default function ReviewPage() {
         <Tr>Review queue</Tr>
       </h1>
       <p className="muted">Items editors sent for review. Approving publishes the module to the app straight away.</p>
-      {flash ? <p className="ok">{flash}</p> : null}
+      <Notice text={flash} />
       <Loadable state={state} empty="Nothing waiting for review.">
         {rows => {
           const row = rows.find(r => r.id === selected) ?? rows[0];

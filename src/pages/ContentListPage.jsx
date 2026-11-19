@@ -2,9 +2,10 @@ import { Tr } from '../i18n';
 import { Link, useSearchParams } from 'react-router-dom';
 import { useState } from 'react';
 import { useSession } from '../App';
-import { MODULES, can, listContent, publishModule, saveContent } from '../services/data';
+import { MODULES, can, listContent, publishModule, saveContent, moduleName } from '../services/data';
 import { checklist } from '../services/appItem';
 import { Loadable, StatusPill, useLoad, when } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
 
 // Runs `action` on each selected row, one at a time, and reports what was done and skipped.
 export async function runBulk(rows, action) {
@@ -39,7 +40,7 @@ export default function ContentListPage() {
     setSelected(new Set());
   };
   const publish = async () => {
-    if (!window.confirm(`Publish every approved item of "${module}" to the app?`)) return;
+    if (!await ask(`Publish every approved item of "${module}" to the app?`)) return;
     try {
       const r = await publishModule(module, 'Published from content list');
       setMessage(`Published ${module}: ${r.items} items, ${r.removed} hidden.`);
@@ -50,7 +51,7 @@ export default function ContentListPage() {
 
   const bulk = async (kind, rows) => {
     const label = kind === 'review' ? 'Send to review' : 'Approve and publish';
-    if (!window.confirm(`${label}: ${rows.length} item(s)?`)) return;
+    if (!await ask(`${label}: ${rows.length} item(s)?`)) return;
     setBusy(true);
     const { done, skipped } = await runBulk(rows, async row => {
       const form = JSON.parse(row.json);
@@ -89,7 +90,7 @@ export default function ContentListPage() {
         <select value={module} onChange={e => set('module', e.target.value)}>
           <option value="">All modules</option>
           {MODULES.map(m => (
-            <option key={m}>{m}</option>
+            <option key={m} value={m}>{moduleName(m)}</option>
           ))}
         </select>
         <select value={status} onChange={e => set('status', e.target.value)}>
@@ -104,7 +105,7 @@ export default function ContentListPage() {
           </button>
         ) : null}
       </div>
-      {message ? <p className="ok">{message}</p> : null}
+      <Notice text={message} />
       <Loadable state={state} empty="No content matches. Items you create or override appear here.">
         {items => {
           const needle = q.trim().toLowerCase();

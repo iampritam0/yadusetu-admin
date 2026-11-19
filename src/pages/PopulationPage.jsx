@@ -6,6 +6,7 @@ import { useMemo, useState } from 'react';
 import { useSession } from '../App';
 import { APP_USER_THRESHOLD, can, getCatalog, listFigures, publishModule, recalculateAppUsers, saveFigure } from '../services/data';
 import { Bilingual, Loadable, useLoad } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
 
 const TYPE_LABEL = { official: 'Official (census / government survey)', estimate: 'Published estimate (named source)' };
 const blank = () => ({ id: '', regionId: '', type: 'official', year: '', scope: { en: '', hi: '' }, value: { en: '', hi: '' }, label: { en: '', hi: '' }, source: { en: '', hi: '' }, sourceUrl: '' });
@@ -116,7 +117,7 @@ export default function PopulationPage() {
     figures.reload();
   };
   const recalc = async () => {
-    if (!window.confirm('Count users who shared their region and update the "app users" figures?')) return;
+    if (!await ask('Count users who shared their region and update the "app users" figures?')) return;
     setBusy(true);
     try {
       const counted = await recalculateAppUsers();
@@ -129,7 +130,7 @@ export default function PopulationPage() {
     }
   };
   const publish = async () => {
-    if (!window.confirm('Publish population figures to every phone?')) return;
+    if (!await ask('Publish population figures to every phone?')) return;
     setBusy(true);
     try {
       await publishModule('population', 'Population figures');
@@ -166,7 +167,7 @@ export default function PopulationPage() {
         </div>
       </div>
       <p className="muted">Only official figures and named, published estimates. No in-house estimates. App-user counts are not population counts and show only at {APP_USER_THRESHOLD}+ users.</p>
-      {flash ? <p className="ok">{flash}</p> : null}
+      <Notice text={flash} />
       {editing ? <FigureForm initial={editing} regions={regions} onDone={done} /> : null}
 
       <h2>Added or changed in the panel</h2>
@@ -205,7 +206,7 @@ export default function PopulationPage() {
                         <button
                           className="btn small danger"
                           onClick={async () => {
-                            if (window.confirm(`Hide ${row.id} at the next publish?`)) {
+                            if (await ask(`Hide ${row.id} at the next publish?`)) {
                               await saveFigure(f, 'removed');
                               figures.reload();
                             }

@@ -1,10 +1,11 @@
-import logo from '../assets/logo.png';
+import { usePanelBrand } from '../services/brand';
 export default function SetupPage() {
+  const brand = usePanelBrand();
   return (
     <div className="login">
       <div className="card login-card">
-        <img src={logo} alt="YaduSetu" className="login-logo" />
-        <h1>YaduSetu Admin</h1>
+        <img src={brand.logo} alt={brand.name} className="login-logo" />
+        <h1>{brand.name} Admin</h1>
         <p>Firebase is not configured yet.</p>
         <ol className="steps">
           <li>Create a Firebase project (Spark plan) and add a Web app.</li>

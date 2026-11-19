@@ -1,7 +1,11 @@
 import { Tr } from '../i18n';
 import { useEffect, useState } from 'react';
-import { MODULES, getAppConfig, saveAppConfig } from '../services/data';
-import { Bilingual } from '../components/ui';
+import { MODULES, getAppConfig, saveAppConfig, moduleName } from '../services/data';
+import { Bilingual, Skeleton } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
+
+const EXPLORE = MODULES.filter(k => k !== 'news');
+const DEFAULT_HOME = ['history', 'personalities', 'ahirRegiment', 'population', 'gaushala', 'culture'];
 
 // Official links shown on the app's About screen; every one is optional.
 const LINKS = [
@@ -30,14 +34,22 @@ export default function AppConfigPage() {
   useEffect(() => {
     getAppConfig().then(setConfig).catch(e => setMessage(e.message));
   }, []);
-  if (!config) return <p className="muted">{message ?? 'Loading…'}</p>;
+  if (!config) return message ? <p className="error">{message}</p> : <Skeleton />;
   const set = (key, value) => setConfig(c => ({ ...c, [key]: value }));
   const hidden = config.hiddenModules ?? [];
   const toggleModule = (key, show) => set('hiddenModules', show ? hidden.filter(k => k !== key) : [...hidden, key]);
+  // Explore sections (news lives in Updates); default order and Home shortcuts match the app.
+  const order = [...(config.moduleOrder ?? []).filter(k => MODULES.includes(k)), ...MODULES.filter(k => !(config.moduleOrder ?? []).includes(k))];
+  const home = config.homeModules ?? DEFAULT_HOME;
+  const move = (i, d) => {
+    const next = [...order];
+    [next[i], next[i + d]] = [next[i + d], next[i]];
+    set('moduleOrder', next);
+  };
   const links = config.links ?? {};
   const linkErrors = LINKS.map(([key]) => linkProblem(key, links[key])).filter(Boolean);
   const save = async () => {
-    if (!window.confirm('Apply these settings to every phone?')) return;
+    if (!await ask('Apply these settings to every phone?')) return;
     try {
       await saveAppConfig(config);
       setMessage('Saved. Phones pick it up the next time the app opens.');
@@ -83,14 +95,39 @@ export default function AppConfigPage() {
           </div>
         </div>
         <h2>Sections in the app</h2>
-        <p className="muted small">Untick to hide a section from Home, Explore and Search on every phone, without a new release (for example while its content is being checked).</p>
-        <div className="module-grid">
-          {MODULES.map(key => (
-            <label key={key} className="switch">
-              <input type="checkbox" checked={!hidden.includes(key)} onChange={e => toggleModule(key, e.target.checked)} /> {key}
-            </label>
-          ))}
-        </div>
+        <p className="muted small">
+          Order of the sections on Explore (and Home), which ones show, and which ones get a Home shortcut. A hidden section leaves Home, Explore and Search on every phone, without a new release. Section names
+          are changed on the Texts page (modules.…).
+        </p>
+        <table className="table">
+          <thead>
+            <tr>
+              <th>Order</th>
+              <th>Section</th>
+              <th>Shown</th>
+              <th>On Home</th>
+            </tr>
+          </thead>
+          <tbody>
+            {order.map((key, i) => (
+              <tr key={key}>
+                <td className="row">
+                  <button type="button" className="btn small ghost" disabled={i === 0} onClick={() => move(i, -1)}>
+                    ↑
+                  </button>
+                  <button type="button" className="btn small ghost" disabled={i === order.length - 1} onClick={() => move(i, 1)}>
+                    ↓
+                  </button>
+                </td>
+                <td>{moduleName(key)}</td>
+                <td>
+                  <input type="checkbox" checked={!hidden.includes(key)} onChange={e => toggleModule(key, e.target.checked)} />
+                </td>
+                <td>{EXPLORE.includes(key) ? <input type="checkbox" checked={home.includes(key)} onChange={e => set('homeModules', e.target.checked ? [...home, key] : home.filter(k => k !== key))} /> : <span className="muted small">—</span>}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
 
         <h2>Official links (About screen)</h2>
         <div className="grid2">
@@ -108,7 +145,7 @@ export default function AppConfigPage() {
         <button className="btn primary" onClick={save} disabled={linkErrors.length > 0}>
           Save
         </button>
-        {message ? <p className="ok">{message}</p> : null}
+        <Notice text={message} />
       </div>
     </>
   );

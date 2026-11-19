@@ -1,16 +1,32 @@
 // All Firestore reads and writes of the panel. Every write goes in a batch with an auditLogs
 // entry, because the security rules (firebase/firestore.rules) reject unaudited writes.
-import { collection, doc, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
+import { collection, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
 import { auth, db } from './firebase';
 import { toAppItem } from './appItem';
 
 export const MODULES = ['history', 'personalities', 'ahirRegiment', 'population', 'gaushala', 'culture', 'achievements', 'seva', 'events', 'news'];
-export const ROLES = ['super', 'reviewer', 'editor', 'moderator', 'viewer'];
+// Plain names for the app's sections.
+export const MODULE_NAMES = { history: 'History', personalities: 'Personalities', ahirRegiment: 'Ahir Regiment', population: 'Population', gaushala: 'Gaushala', culture: 'Culture', achievements: 'Achievements', seva: 'Seva', events: 'Events', news: 'News' };
+export const moduleName = key => MODULE_NAMES[key] ?? key;
+// Three admin roles (firebase/firestore.rules enforces the same):
+//   super    everything: settings, branding, ads, roles, removing accounts, deleting
+//   master   approves and publishes, Home screen, special days, push, texts, blocks users
+//   handler  writes drafts and sends them to review, handles reports and the discovery queue, adds media
+export const ROLES = ['super', 'master', 'handler'];
+export const ROLE_INFO = {
+  super: { label: 'Super', text: 'Full control of the app and the panel.' },
+  master: { label: 'Master', text: 'Publishes content and runs the app day to day.' },
+  handler: { label: 'Handler', text: 'Prepares content and handles reports; a master publishes.' },
+};
+// Older role names keep working.
+const LEGACY = { reviewer: 'master', editor: 'handler', moderator: 'handler', viewer: 'handler' };
+export const normalizeRole = role => LEGACY[role] ?? (ROLES.includes(role) ? role : null);
 export const can = {
-  edit: role => ['super', 'reviewer', 'editor'].includes(role),
-  publish: role => ['super', 'reviewer'].includes(role),
-  moderate: role => ['super', 'reviewer', 'moderator'].includes(role),
-  super: role => role === 'super',
+  edit: role => ['super', 'master', 'handler'].includes(normalizeRole(role)),
+  publish: role => ['super', 'master'].includes(normalizeRole(role)),
+  moderate: role => ['super', 'master', 'handler'].includes(normalizeRole(role)),
+  manageUsers: role => ['super', 'master'].includes(normalizeRole(role)),
+  super: role => normalizeRole(role) === 'super',
 };
 
 const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
@@ -26,7 +42,21 @@ async function audited(action, target, write, note = '') {
 
 export async function getAdmin(uid) {
   const snap = await getDoc(doc(db, 'admins', uid));
-  return snap.exists() ? snap.data() : null;
+  if (!snap.exists()) return null;
+  const data = snap.data();
+  // The panel works with the three current roles; the stored name is kept as it is.
+  return { ...data, storedRole: data.role, role: normalizeRole(data.role) ?? 'handler' };
+}
+
+// Light counts for the menu badges (one aggregation read each).
+const countOf = async q => (await getCountFromServer(q)).data().count;
+export async function badgeCounts() {
+  const [reports, queue, review] = await Promise.all([
+    countOf(query(collection(db, 'reports'), where('status', '==', 'open'))),
+    countOf(query(collection(db, 'reviewQueue'), where('status', '==', 'open'))),
+    countOf(query(collection(db, 'content'), where('status', '==', 'review'))),
+  ]);
+  return { reports, queue, review };
 }
 
 export async function counts() {
@@ -83,22 +113,39 @@ export async function saveContent(item, status, { note = '' } = {}) {
 export const listInReview = async () => rows(await getDocs(query(collection(db, 'content'), where('status', '==', 'review'), orderBy('updatedAt', 'desc'), limit(200))));
 export async function approveAndPublish(item) {
   await saveContent(item, 'published');
+  if (item.type === 'moduleMeta') return publishModule(item.module, `Approved categories of ${item.module}`);
   return publishModule(item.module, `Approved ${item.id}`);
 }
 export const returnToAuthor = (item, note) => saveContent(item, 'draft', { note });
 
 // Rebuilds updates/{module} from every published (and removed) content document of that module.
 // The app reads that one document; large modules are split into parts below Firestore's 1 MiB limit.
-const PART = 900_000;
+// Firestore's limit is in bytes and Hindi letters take 3 bytes, so a part holds at most 300,000
+// characters (≤ 900 KB) and never ends between the two halves of an emoji.
+const PART = 300_000;
+export function splitParts(text) {
+  const out = [];
+  for (let i = 0; i < text.length; ) {
+    let end = Math.min(i + PART, text.length);
+    const code = text.charCodeAt(end - 1);
+    if (end < text.length && code >= 0xd800 && code <= 0xdbff) end -= 1;
+    out.push(text.slice(i, end));
+    i = end;
+  }
+  return out;
+}
 export async function publishModule(module, note) {
-  const docs = rows(await getDocs(query(collection(db, 'content'), where('module', '==', module), where('status', 'in', ['published', 'removed']))));
+  const all = rows(await getDocs(query(collection(db, 'content'), where('module', '==', module), where('status', 'in', ['published', 'removed']))));
+  const meta = all.find(d => d.id === metaId(module) && d.status === 'published');
+  const docs = all.filter(d => d.id !== metaId(module));
   const built = docs.filter(d => d.status === 'published').map(d => toAppItem(JSON.parse(d.json)));
   const items = built.map(b => b.item);
   const sources = Object.fromEntries(built.flatMap(b => b.sources).map(src => [src.id, src]));
   const removedIds = docs.filter(d => d.status === 'removed').map(d => d.id);
   const updatedAt = new Date().toISOString();
   const extras = module === 'population' ? await populationExtras() : undefined;
-  const json = JSON.stringify({ items, sources, removedIds, updatedAt, ...(extras ? { extras } : {}) });
+  const { categories, timeline } = meta ? JSON.parse(meta.json) : {};
+  const json = JSON.stringify({ items, sources, removedIds, updatedAt, ...(extras ? { extras } : {}), ...(Array.isArray(categories) ? { categories } : {}), ...(Array.isArray(timeline) ? { timeline } : {}) });
   await audited('publish', `updates/${module}`, (batch, auditId) => {
     // Open apps compare this index every few minutes and re-read only the modules that changed.
     batch.set(doc(db, 'updates', '_index'), { [module]: updatedAt, auditId }, { merge: true });
@@ -106,11 +153,9 @@ export async function publishModule(module, note) {
       batch.set(doc(db, 'updates', module), { json, auditId });
       return;
     }
-    const parts = Math.ceil(json.length / PART);
-    for (let i = 0; i < parts; i += 1) {
-      batch.set(doc(db, 'updates', `${module}-p${i}`), { json: json.slice(i * PART, (i + 1) * PART), auditId });
-    }
-    batch.set(doc(db, 'updates', module), { parts, auditId });
+    const parts = splitParts(json);
+    parts.forEach((part, i) => batch.set(doc(db, 'updates', `${module}-p${i}`), { json: part, auditId }));
+    batch.set(doc(db, 'updates', module), { parts: parts.length, auditId });
   }, note);
   return { items: items.length, removed: removedIds.length };
 }
@@ -135,7 +180,33 @@ export async function getHomeConfig() {
   const snap = await getDoc(doc(db, 'config', 'home'));
   return snap.exists() ? JSON.parse(snap.data().json) : {};
 }
-export const saveHomeConfig = home => audited('home.update', 'config/home', (batch, auditId) => batch.set(doc(db, 'config', 'home'), { json: JSON.stringify(home), auditId }));
+// Home screen and Special days share config/home; each page keeps what the other one saved.
+const writeHome = home => audited('home.update', 'config/home', (batch, auditId) => batch.set(doc(db, 'config', 'home'), { json: JSON.stringify(home), auditId }));
+export async function saveHomeConfig(home) {
+  const latest = await getHomeConfig();
+  return writeHome({ ...home, specialDays: latest.specialDays });
+}
+export async function saveSpecialDays(specialDays) {
+  const latest = await getHomeConfig();
+  return writeHome({ ...latest, specialDays });
+}
+
+// ---------- App texts and legal pages (updates/texts) ----------
+// { overrides: { en: { key: text }, hi: {…} }, legal: { updated, privacy, terms, final } }. The app
+// re-reads it when updates/_index._texts changes, and keeps it on the phone.
+export async function getTextsDoc() {
+  const snap = await getDoc(doc(db, 'updates', 'texts'));
+  return snap.exists() ? JSON.parse(snap.data().json) : { overrides: { en: {}, hi: {} }, legal: null };
+}
+export async function saveTexts(patch, note = '') {
+  const latest = await getTextsDoc();
+  const next = { ...latest, ...patch, updatedAt: new Date().toISOString() };
+  await audited('texts.publish', 'updates/texts', (batch, auditId) => {
+    batch.set(doc(db, 'updates', 'texts'), { json: JSON.stringify(next), auditId });
+    batch.set(doc(db, 'updates', '_index'), { _texts: next.updatedAt, auditId }, { merge: true });
+  }, note);
+  return next;
+}
 
 // ---------- Push notifications ----------
 // One broadcast per India day: the outbox document id is the IST day number and the security
@@ -199,8 +270,152 @@ export function getCatalog(module) {
   return catalogCache.get(module);
 }
 
+// Full bundled items, categories and timeline of a module (catalogFull/{module}, same layout).
+// Loaded only when an app item is opened or a module's categories are edited, then kept in memory.
+const fullCache = new Map();
+export function getFullModule(module) {
+  if (!fullCache.has(module)) {
+    const load = async () => {
+      const head = await getDoc(doc(db, 'catalogFull', module));
+      if (!head.exists()) return { items: [], categories: [], timeline: [], builtAt: null };
+      const { parts, json, builtAt } = head.data();
+      const text = parts ? (await Promise.all(Array.from({ length: parts }, (_, i) => getDoc(doc(db, 'catalogFull', `${module}-p${i}`))))).map(c => c.data()?.json ?? '').join('') : json;
+      return { ...JSON.parse(text), builtAt };
+    };
+    fullCache.set(module, load().catch(error => { fullCache.delete(module); throw error; }));
+  }
+  return fullCache.get(module);
+}
+export async function getAppItem(module, id) {
+  const full = await getFullModule(module);
+  return full.items.find(item => item.id === id) ?? null;
+}
+
+// An app item edited as a whole (any type): the content document keeps { raw, item } and publish
+// sends the item as it is. Bundled images stay as { bundled } markers; the app puts its own back.
+export const rawForm = (item, sources = []) => ({ raw: true, id: item.id, module: item.module, type: item.type, title: item.title ?? item.name ?? { en: item.id, hi: '' }, item, sources });
+
+// Items hidden from the app (status "removed"); restoring sets them aside ("archived") so the next
+// publish neither changes nor hides the app's own version.
+export const listHidden = async module => rows(await getDocs(query(collection(db, 'content'), where('module', '==', module), where('status', '==', 'removed'), limit(500))));
+// An app item (bundled) goes back to the app's own version; an item made in the panel comes back
+// as a draft with its last content, to be approved again.
+export async function restoreItem(id, module, { bundled = true } = {}) {
+  const snap = await getDoc(doc(db, 'content', id));
+  const previous = snap.data()?.previousJson;
+  await audited('content.restored', `content/${id}`, (batch, auditId) =>
+    batch.update(doc(db, 'content', id), { status: bundled ? 'archived' : 'draft', ...(previous ? { json: previous } : {}), updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId }),
+  );
+  return publishModule(module, `Restored ${id}`);
+}
+
+// A module's categories and timeline, edited on the Sections & categories page and published with
+// the module. Kept as content document "meta-{module}" so the same review rules apply.
+export const metaId = module => `meta-${module}`;
+export async function getModuleMeta(module) {
+  const snap = await getDoc(doc(db, 'content', metaId(module)));
+  return snap.exists() ? { ...JSON.parse(snap.data().json), status: snap.data().status } : null;
+}
+export const saveModuleMeta = (module, meta, status) => saveContent({ id: metaId(module), module, type: 'moduleMeta', title: { en: `${module} categories`, hi: '' }, ...meta }, status);
+
+// ---------- Dashboard analytics ----------
+// Everything on the dashboard in one go: app users (sign-ups per day, language, regions), accounts
+// (blocked / added / removed), content per section, panel work, notifications and poll votes.
+const dayKey = ts => {
+  const d = ts?.toDate ? ts.toDate() : ts ? new Date(ts) : null;
+  return d && !Number.isNaN(d.getTime()) ? new Date(d.getTime() + 330 * 60 * 1000).toISOString().slice(0, 10) : null;
+};
+export async function analytics() {
+  const [users, accounts, countsDoc, published, inReview, drafts, outbox, votes, extras] = await Promise.all([
+    listUsers().catch(() => []),
+    listAccounts().catch(() => []),
+    getDoc(doc(db, 'catalog', '_counts')).catch(() => null),
+    countOf(query(collection(db, 'content'), where('status', '==', 'published'))).catch(() => 0),
+    countOf(query(collection(db, 'content'), where('status', '==', 'review'))).catch(() => 0),
+    countOf(query(collection(db, 'content'), where('status', '==', 'draft'))).catch(() => 0),
+    listOutbox().catch(() => []),
+    countOf(collection(db, 'pollVotes')).catch(() => 0),
+    getDoc(doc(db, 'catalog', 'population-extras')).catch(() => null),
+  ]);
+  // Region ids (IN-HR-REW) shown by name (Rewari), from the app's population regions.
+  const regionNames = Object.fromEntries((extras?.exists() ? JSON.parse(extras.data().json).regions ?? [] : []).map(r => [r.id, r.name?.en ?? r.id]));
+  const today = dayKey(new Date());
+  const days = Array.from({ length: 30 }, (_, i) => dayKey(Date.now() - (29 - i) * 86_400_000));
+  const perDay = Object.fromEntries(days.map(d => [d, 0]));
+  const lang = { hi: 0, en: 0 };
+  const regions = {};
+  for (const u of users) {
+    const d = dayKey(u.createdAt);
+    if (d in perDay) perDay[d] += 1;
+    if (u.language in lang) lang[u.language] += 1;
+    if (u.region) regions[u.region] = (regions[u.region] ?? 0) + 1;
+  }
+  const weekAgo = days[23];
+  const sections = countsDoc?.exists() ? JSON.parse(countsDoc.data().json) : {};
+  const since30 = Date.now() - 30 * 86_400_000;
+  return {
+    users: {
+      total: users.length,
+      today: perDay[today] ?? 0,
+      week: days.filter(d => d >= weekAgo).reduce((n, d) => n + perDay[d], 0),
+      perDay: days.map(d => ({ day: d, count: perDay[d] })),
+      lang,
+      regions: Object.entries(regions).sort((a, b) => b[1] - a[1]).slice(0, 6).map(([id, n]) => [regionNames[id] ?? id, n]),
+    },
+    accounts: {
+      blocked: accounts.filter(a => a.status === 'blocked').length,
+      added: accounts.filter(a => a.status === 'active').length,
+      removed: accounts.filter(a => a.status === 'removed').length,
+    },
+    sections,
+    content: { published, inReview, drafts },
+    pushes30: outbox.filter(o => (o.createdAt?.toMillis?.() ?? 0) >= since30).length,
+    votes,
+  };
+}
+
 // ---------- App users ----------
 export const listUsers = async () => rows(await getDocs(query(collection(db, 'users'), limit(2000))));
+
+// Account status (Users page): blocked / removed / added in advance, keyed like the app does
+// (app/src/services/account.js): sha256 of "yadusetu-account:" + the last 10 digits of the number.
+export const phoneDigits = phone => String(phone ?? '').replace(/\D/g, '').slice(-10);
+export async function accountKey(phone) {
+  const digits = phoneDigits(phone);
+  if (!/^[6-9]\d{9}$/.test(digits)) return null;
+  const hash = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`yadusetu-account:${digits}`));
+  return [...new Uint8Array(hash)].map(b => b.toString(16).padStart(2, '0')).join('');
+}
+export const listAccounts = async () => rows(await getDocs(query(collection(db, 'accountStatus'), limit(2000))));
+
+// status: 'active' (added / unblocked) | 'blocked' | 'removed'. `label` and `phoneLast4` are for
+// this page only; the app reads `json` (status, reason, removedAt, and the name of an added person).
+export async function setAccountStatus({ phone, key: givenKey, status, reason = null, name = null, uid = null, label = null, phoneLast4 = null }) {
+  const key = givenKey ?? (await accountKey(phone));
+  if (!key) throw new Error('Enter a 10-digit Indian mobile number.');
+  const ref = doc(db, 'accountStatus', key);
+  const before = (await getDoc(ref)).data() ?? {};
+  const removedAt = status === 'removed' ? new Date().toISOString() : null;
+  const appView = { status, ...(reason ? { reason } : {}), ...(removedAt ? { removedAt } : {}), ...(status === 'active' && name ? { name } : {}) };
+  await audited(`account.${status}`, `accountStatus/${key}`, (batch, auditId) => {
+    batch.set(ref, {
+      status,
+      json: JSON.stringify(appView),
+      label: label ?? name ?? before.label ?? null,
+      phoneLast4: phoneLast4 ?? (phone ? phoneDigits(phone).slice(-4) : before.phoneLast4 ?? null),
+      uid: uid ?? before.uid ?? null,
+      authDeletedAt: status === 'removed' ? null : before.authDeletedAt ?? null,
+      updatedBy: auth.currentUser.uid,
+      updatedAt: serverTimestamp(),
+      createdAt: before.createdAt ?? serverTimestamp(),
+      auditId,
+    });
+    // Removing also deletes the online profile; the hourly job deletes the sign-in account.
+    if (status === 'removed' && (uid ?? before.uid)) batch.delete(doc(db, 'users', uid ?? before.uid));
+  }, typeof reason === 'object' && reason ? reason.en ?? '' : '');
+  return key;
+}
+export const deleteAccountEntry = key => audited('account.forget', `accountStatus/${key}`, batch => batch.delete(doc(db, 'accountStatus', key)));
 
 // ---------- Population figures (Phase 8): every figure has a type, year and source ----------
 export const FIGURE_TYPES = ['official', 'estimate', 'appUsers'];
@@ -276,8 +491,12 @@ export const removeAdmin = uid => audited('admin.remove', `admins/${uid}`, batch
 export const listAudit = async () => rows(await getDocs(query(collection(db, 'auditLogs'), orderBy('at', 'desc'), limit(150))));
 
 // Hides an app item (bundled or published) from the next publish of its module.
+// The last content is kept (previousJson) so a removed item can be restored.
 export async function hideItem(id, module, note) {
+  const snap = await getDoc(doc(db, 'content', id));
+  const before = snap.exists() ? snap.data() : null;
+  const previousJson = before?.json && !JSON.parse(before.json).type?.startsWith('hidden') ? before.json : before?.previousJson ?? null;
   await audited('content.removed', `content/${id}`, (batch, auditId) =>
-    batch.set(doc(db, 'content', id), { module, status: 'removed', title: id, json: JSON.stringify({ id, module, type: 'hidden' }), authorUid: auth.currentUser.uid, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId }),
+    batch.set(doc(db, 'content', id), { module, status: 'removed', title: before?.title ?? id, json: JSON.stringify({ id, module, type: 'hidden' }), previousJson, authorUid: before?.authorUid ?? auth.currentUser.uid, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId }),
   note);
 }

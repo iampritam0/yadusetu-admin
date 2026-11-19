@@ -1,18 +1,40 @@
+/* Admin console tokens. Brand colours match the app (app/src/theme/colors.js); the workspace uses
+   cool neutrals so content and status colours stand out. */
 :root {
   --saffron: #ea7c15;
-  --saffron-deep: #c9620a;
+  --saffron-deep: #b35a08;
   --saffron-tint: #fdf0e1;
   --gold: #f4c542;
+  --gold-tint: #fbf0cc;
   --navy: #102a4c;
-  --blue: #2f5da8;
+  --navy-deep: #0b1e38;
+  --navy-soft: #1b3a63;
+  --blue: #2556c4;
+  --blue-tint: #e8eefb;
   --ivory: #fff9ef;
   --white: #ffffff;
-  --sand: #f3ece0;
-  --line: #e7dfd2;
-  --charcoal: #2b2b2b;
-  --muted: #6b6b6b;
-  --success: #2e7d4f;
-  --danger: #c0392b;
+
+  --bg: #f3f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8f9fc;
+  --sand: #eef1f6;
+  --line: #e3e7ee;
+  --line-strong: #cfd6e1;
+  --charcoal: #1c2433;
+  --muted: #5d6879;
+  --faint: #8a94a6;
+
+  --success: #18794e;
+  --success-tint: #e3f5ec;
+  --warning: #9a6700;
+  --warning-tint: #fff4d6;
+  --danger: #c0352b;
+  --danger-tint: #fdecea;
+
   --radius: 12px;
-  --shadow: 0 1px 2px rgba(16, 42, 76, 0.06), 0 4px 14px rgba(16, 42, 76, 0.06);
+  --radius-sm: 8px;
+  --shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+  --shadow-md: 0 4px 16px rgba(16, 24, 40, 0.08);
+  --ring: 0 0 0 3px rgba(234, 124, 21, 0.22);
+  --sidebar-w: 248px;
 }

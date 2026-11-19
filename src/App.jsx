@@ -11,12 +11,20 @@ import SetupPage from './pages/SetupPage';
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
 const ContentListPage = lazy(() => import('./pages/ContentListPage'));
 const ContentEditorPage = lazy(() => import('./pages/ContentEditorPage'));
+const AppItemsPage = lazy(() => import('./pages/AppItemsPage'));
+const ItemEditorPage = lazy(() => import('./pages/ItemEditorPage'));
+const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const QueuePage = lazy(() => import('./pages/QueuePage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const AppConfigPage = lazy(() => import('./pages/AppConfigPage'));
+const BrandingPage = lazy(() => import('./pages/BrandingPage'));
+const TextsPage = lazy(() => import('./pages/TextsPage'));
+const LegalPage = lazy(() => import('./pages/LegalPage'));
+const AdsPage = lazy(() => import('./pages/AdsPage'));
 const AdminsPage = lazy(() => import('./pages/AdminsPage'));
 const AuditPage = lazy(() => import('./pages/AuditPage'));
 const HomeScreenPage = lazy(() => import('./pages/HomeScreenPage'));
+const SpecialDaysPage = lazy(() => import('./pages/SpecialDaysPage'));
 const PushPage = lazy(() => import('./pages/PushPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
 const MediaPage = lazy(() => import('./pages/MediaPage'));
@@ -60,6 +68,9 @@ export default function App() {
           <Route path="content" element={<ContentListPage />} />
           <Route path="content/new" element={<ContentEditorPage />} />
           <Route path="content/:id" element={<ContentEditorPage />} />
+          <Route path="items" element={<AppItemsPage />} />
+          <Route path="items/:module/:id" element={<ItemEditorPage />} />
+          <Route path="categories" element={<CategoriesPage />} />
           <Route path="review" element={<ReviewPage />} />
           <Route path="media" element={<MediaPage />} />
           <Route path="users" element={<UsersPage />} />
@@ -68,8 +79,13 @@ export default function App() {
           <Route path="queue" element={<QueuePage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="home-screen" element={<HomeScreenPage />} />
+          <Route path="special-days" element={<SpecialDaysPage />} />
           <Route path="push" element={<PushPage />} />
           <Route path="config" element={<AppConfigPage />} />
+          <Route path="branding" element={<BrandingPage />} />
+          <Route path="texts" element={<TextsPage />} />
+          <Route path="legal" element={<LegalPage />} />
+          <Route path="ads" element={<AdsPage />} />
           <Route path="admins" element={<AdminsPage />} />
           <Route path="audit" element={<AuditPage />} />
           <Route path="settings" element={<SettingsPage />} />

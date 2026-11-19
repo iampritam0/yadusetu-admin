@@ -3,11 +3,13 @@
 import { Tr } from '../i18n';
 import { useEffect, useState } from 'react';
 import { useSession } from '../App';
-import { MODULES, can, countVotes, getHomeConfig, listContent, saveHomeConfig } from '../services/data';
-import { Bilingual } from '../components/ui';
+import { MODULES, can, countVotes, getHomeConfig, listContent, saveHomeConfig, moduleName } from '../services/data';
+import { Bilingual, Skeleton } from '../components/ui';
 import PhonePreview from '../components/PhonePreview';
+import { ask, Notice } from '../components/feedback';
 
-const today = () => new Date().toISOString().slice(0, 10);
+// India date (the app shows banners by IST too).
+const today = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
 const newId = () => `b${Date.now().toString(36)}`;
 
 function DateWindow({ value, onChange }) {
@@ -26,7 +28,7 @@ function DateWindow({ value, onChange }) {
 }
 
 // Where a tap goes: nowhere, a module inside the app, or an https page.
-function LinkPicker({ value, onChange, label = 'On tap' }) {
+export function LinkPicker({ value, onChange, label = 'On tap' }) {
   const kind = value?.module ? 'module' : value?.url !== undefined ? 'url' : 'none';
   return (
     <div className="field">
@@ -40,7 +42,7 @@ function LinkPicker({ value, onChange, label = 'On tap' }) {
         {kind === 'module' ? (
           <select value={value.module} onChange={e => onChange({ module: e.target.value })} style={{ width: 'auto' }}>
             {MODULES.map(m => (
-              <option key={m}>{m}</option>
+              <option key={m} value={m}>{moduleName(m)}</option>
             ))}
           </select>
         ) : null}
@@ -50,10 +52,23 @@ function LinkPicker({ value, onChange, label = 'On tap' }) {
   );
 }
 
+// A banner poster: wide image (2:1) shown above the banner text.
+export function PosterField({ value, onChange }) {
+  return (
+    <div className="field">
+      <label>Poster image (optional, https, wide 2:1)</label>
+      <input value={value ?? ''} placeholder="https://… festival, Shaurya Diwas or event poster" onChange={e => onChange(e.target.value.trim() || undefined)} />
+      {value ? <img src={value} alt="" className="poster-preview" /> : null}
+      <span className="muted small">Use an image you own or with a free licence.</span>
+    </div>
+  );
+}
+
 export function homeProblems(home) {
   const problems = [];
   const https = url => !url || /^https:\/\/\S+$/.test(url);
-  if (home.banner && !home.banner.text?.en && !home.banner.text?.hi) problems.push('Banner needs text in at least one language.');
+  if (home.banner && !home.banner.text?.en && !home.banner.text?.hi && !home.banner.imageUrl) problems.push('Banner needs text in at least one language, or a poster.');
+  if (home.banner && !https(home.banner.imageUrl)) problems.push('Banner poster must be an https address.');
   if (home.banner && !https(home.banner.link?.url)) problems.push('Banner link must start with https://');
   if (home.hero && !home.hero.title?.en && !home.hero.title?.hi) problems.push('Festival hero needs a title.');
   if (home.hero && !https(home.hero.imageUrl)) problems.push('Hero image must be an https address.');
@@ -83,12 +98,12 @@ export default function HomeScreenPage() {
       .catch(() => {});
   }, []);
 
-  if (!home) return <p className="muted">{message ?? 'Loading…'}</p>;
+  if (!home) return message ? <p className="error">{message}</p> : <Skeleton />;
   const set = (key, value) => setHome(h => ({ ...h, [key]: value }));
   const problems = homeProblems(home);
 
   const save = async () => {
-    if (!window.confirm('Show these changes on every phone? Open apps update within about 5 minutes.')) return;
+    if (!await ask('Show these changes on every phone? Open apps update within about 5 minutes.')) return;
     try {
       await saveHomeConfig(home);
       setMessage('Saved. Phones show it the next time they check (app opened, or within 5 minutes).');
@@ -117,9 +132,11 @@ export default function HomeScreenPage() {
                   <option value="info">Information (blue)</option>
                   <option value="festival">Festival / greeting (gold)</option>
                   <option value="alert">Important (red)</option>
+                  <option value="tribute">Tribute: Shaheedi / Shaurya Diwas (navy)</option>
                 </select>
               </div>
-              <Bilingual label="Text" value={home.banner.text} onChange={v => set('banner', { ...home.banner, text: v, id: newId() })} required />
+              <Bilingual label="Text" value={home.banner.text} onChange={v => set('banner', { ...home.banner, text: v, id: newId() })} />
+              <PosterField value={home.banner.imageUrl} onChange={imageUrl => set('banner', { ...home.banner, imageUrl, id: newId() })} />
               <LinkPicker value={home.banner.link} onChange={link => set('banner', { ...home.banner, link })} />
               <DateWindow value={home.banner} onChange={v => set('banner', v)} />
               <p className="muted small">People can close the banner; changing its text shows it to them again.</p>
@@ -198,7 +215,7 @@ export default function HomeScreenPage() {
           ) : (
             <p className="muted small">Reviewers and super admins can change the Home screen.</p>
           )}
-          {message ? <p className="ok">{message}</p> : null}
+          <Notice text={message} />
         </div>
       </div>
     </>

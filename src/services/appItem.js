@@ -27,7 +27,35 @@ function verificationChecks(form) {
   ];
 }
 
+// Checks for an app item edited as a whole (any type) and for a module's categories.
+function rawChecks(form) {
+  const item = form.item ?? {};
+  const name = item.title ?? item.name;
+  const images = [];
+  const walk = v => {
+    if (Array.isArray(v)) v.forEach(walk);
+    else if (v && typeof v === 'object') {
+      if (typeof v.uri === 'string') images.push(v);
+      Object.values(v).forEach(walk);
+    }
+  };
+  walk(item);
+  return [
+    ['Id: lowercase letters, numbers and dashes', /^[a-z0-9][a-z0-9-]*$/.test(item.id ?? '')],
+    ['Title or name in Hindi and English', Boolean(name?.en?.trim() && name?.hi?.trim())],
+    ['Every new image is https', images.every(i => /^https:\/\/\S+$/.test(i.uri))],
+    ['Every new image has credit and licence', images.every(i => i.credit?.trim() && i.licence?.trim())],
+  ];
+}
+const metaChecks = form => [
+  ['Every category has a key', (form.categories ?? []).every(c => /^[a-zA-Z0-9-]+$/.test(c.key ?? ''))],
+  ['Category keys are unique', new Set((form.categories ?? []).map(c => c.key)).size === (form.categories ?? []).length],
+  ['Every category has Hindi and English names', (form.categories ?? []).every(c => c.label?.en?.trim() && c.label?.hi?.trim())],
+];
+
 export function checklist(form) {
+  if (form.raw) return rawChecks(form);
+  if (form.type === 'moduleMeta') return metaChecks(form);
   if (form.type === 'gaushalaVerification') return verificationChecks(form);
   const checks = [
     ['Title in Hindi and English', Boolean(form.title?.en?.trim() && form.title?.hi?.trim())],
@@ -45,6 +73,11 @@ export function checklist(form) {
 }
 
 export function toAppItem(form) {
+  if (form.raw) {
+    const sources = (form.sources ?? []).filter(s => s.url);
+    const item = { ...form.item, module: form.module, verified: form.item.verified ?? true };
+    return { item: sources.length ? { ...item, sourceIds: [...new Set([...(item.sourceIds ?? []), ...sources.map(s => s.id)])] } : item, sources };
+  }
   if (form.type === 'gaushalaVerification') {
     const v = form.verification;
     const clean = n => (n ? String(n).replace(/[ -]/g, '') : null);

@@ -4,9 +4,10 @@
 import { Tr } from '../i18n';
 import { useEffect, useState } from 'react';
 import { useSession } from '../App';
-import { MODULES, PUSH_TOPICS, can, getTodayBroadcast, listOutbox, sendBroadcast } from '../services/data';
+import { MODULES, PUSH_TOPICS, can, getTodayBroadcast, listOutbox, sendBroadcast, moduleName } from '../services/data';
 import { Bilingual, Loadable, useLoad, when } from '../components/ui';
 import PhonePreview from '../components/PhonePreview';
+import { ask, Notice } from '../components/feedback';
 
 const TOPIC_LABEL = { news: 'News', events: 'Events', regiment: 'Ahir Regiment', onThisDay: 'On this day', app: 'App updates' };
 const LIMITS = { title: 65, body: 180 };
@@ -22,6 +23,7 @@ export function pushProblems(msg) {
     if (msg.body[lang].length > LIMITS.body) problems.push(`Message (${lang}) is longer than ${LIMITS.body} characters`);
   }
   if (msg.link.url !== undefined && !/^https:\/\/\S+$/.test(msg.link.url)) problems.push('Web link must start with https://');
+  if (msg.imageUrl && !/^https:\/\/\S+$/.test(msg.imageUrl)) problems.push('Image address must start with https://');
   if (msg.link.itemId !== undefined && !msg.link.itemId.trim()) problems.push('Item id is empty');
   return problems;
 }
@@ -46,7 +48,7 @@ export default function PushPage() {
   const set = (key, value) => setMsg(m => ({ ...m, [key]: value }));
 
   const send = async () => {
-    if (!window.confirm('Send this notification to everyone who follows this topic? Only one broadcast is allowed per day.')) return;
+    if (!await ask('Send this notification to everyone who follows this topic? Only one broadcast is allowed per day.')) return;
     setBusy(true);
     try {
       const entry = await sendBroadcast(msg);
@@ -84,6 +86,11 @@ export default function PushPage() {
           <Bilingual label={`Title (max ${LIMITS.title})`} value={msg.title} onChange={v => set('title', v)} required />
           <Bilingual label={`Message (max ${LIMITS.body})`} value={msg.body} onChange={v => set('body', v)} multiline required />
           <div className="field">
+            <label>Image (optional, https, wide 2:1 works best, under 1 MB)</label>
+            <input value={msg.imageUrl ?? ''} placeholder="https://… e.g. a festival or Shaurya Diwas poster" onChange={e => set('imageUrl', e.target.value.trim() || undefined)} />
+            <span className="muted small">Shown big in the phone's notification and in the app's inbox. Use an image you own or with a free licence.</span>
+          </div>
+          <div className="field">
             <label>Tapping it opens</label>
             <div className="row">
               <select
@@ -99,7 +106,7 @@ export default function PushPage() {
               {linkKind === 'module' ? (
                 <select value={msg.link.module} style={{ width: 'auto' }} onChange={e => set('link', { module: e.target.value })}>
                   {MODULES.map(m => (
-                    <option key={m}>{m}</option>
+                    <option key={m} value={m}>{moduleName(m)}</option>
                   ))}
                 </select>
               ) : null}
@@ -117,6 +124,7 @@ export default function PushPage() {
                 </div>
                 <b>{pick(msg.title, lang) || (lang === 'hi' ? 'शीर्षक' : 'Title')}</b>
                 <p>{pick(msg.body, lang) || (lang === 'hi' ? 'संदेश यहाँ दिखेगा' : 'Your message shows here')}</p>
+                {msg.imageUrl ? <img src={msg.imageUrl} alt="" className="p-push-img" /> : null}
               </div>
             )}
           </PhonePreview>
@@ -136,7 +144,7 @@ export default function PushPage() {
           ) : (
             <p className="muted small">Reviewers and super admins can send notifications.</p>
           )}
-          {message ? <p className="ok">{message}</p> : null}
+          <Notice text={message} />
         </div>
       </div>
 

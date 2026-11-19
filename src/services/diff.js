@@ -41,8 +41,29 @@ export function diffWords(before = '', after = '') {
 }
 
 // Flattens an editor form into labelled text fields so two versions can be compared field by field.
+// Every text in an item, by its path ("body 2 · en"), for items edited as a whole.
+export function flatten(value, path = '', out = {}) {
+  if (Array.isArray(value)) value.forEach((v, i) => flatten(v, path ? `${path} ${i + 1}` : String(i + 1), out));
+  else if (value && typeof value === 'object') {
+    if (typeof value.bundled === 'string' && Object.keys(value).length === 1) out[path] = '(photo inside the app)';
+    else Object.entries(value).forEach(([k, v]) => flatten(v, path ? `${path} · ${k}` : k, out));
+  } else if (value !== null && value !== undefined && value !== '') out[path] = String(value);
+  return out;
+}
+
 export function reviewFields(form) {
   if (!form) return {};
+  if (form.raw) {
+    const out = flatten(form.item);
+    (form.sources ?? []).forEach((s, i) => (out[`New source ${i + 1}`] = `${s.title} — ${s.url}`));
+    return out;
+  }
+  if (form.type === 'moduleMeta') {
+    const out = {};
+    (form.categories ?? []).forEach((c, i) => (out[`Category ${i + 1}`] = `${c.key} · ${c.icon ?? ''} · ${c.label?.en ?? ''} / ${c.label?.hi ?? ''}`));
+    Object.assign(out, flatten(form.timeline ?? [], 'Timeline'));
+    return out;
+  }
   if (form.type === 'gaushalaVerification') {
     const v = form.verification ?? {};
     const c = form.contacts ?? {};

@@ -27,5 +27,5 @@ export const signInWithGoogle = () => signInWithPopup(auth, new GoogleAuthProvid
 export const logOut = () => signOut(auth);
 
 // Emulator only: the test admins created by tools/firebase/emulator-seed.mjs in the yadusetu repo.
-export const TEST_ACCOUNTS = emulated ? ['super', 'reviewer', 'editor'] : [];
+export const TEST_ACCOUNTS = emulated ? ['super', 'master', 'handler'] : [];
 export const signInAsTest = role => signInWithEmailAndPassword(auth, `${role}@yadusetu.test`, 'emulator-only');

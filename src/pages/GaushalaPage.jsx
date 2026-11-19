@@ -5,8 +5,8 @@ import { Tr } from '../i18n';
 import { useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../App';
-import { can, getCatalog, listContent, saveContent, verificationState } from '../services/data';
-import { checklist } from '../services/appItem';
+import { can, getCatalog, getContent, listContent, saveContent, verificationState } from '../services/data';
+import { checklist, toAppItem } from '../services/appItem';
 import { Loadable, useLoad } from '../components/ui';
 
 const CHECKS = [
@@ -23,7 +23,8 @@ async function loadGaushalas() {
   const byId = new Map(overrides.map(o => [o.id, o]));
   return catalog.rows.map(row => {
     const o = byId.get(row.id);
-    const form = o ? JSON.parse(o.json) : null;
+    const saved = o ? JSON.parse(o.json) : null;
+    const form = saved?.raw ? saved.item : saved; // edited as a whole in App items
     const verifiedOn = o?.status === 'published' ? form?.verification?.on ?? row.verifiedOn : row.verifiedOn;
     return { ...row, verifiedOn, pending: o && o.status !== 'published' ? o.status : null, state: verificationState(verifiedOn) };
   });
@@ -46,7 +47,14 @@ function VerifyForm({ row, onDone }) {
   const setC = (k, v) => setForm(f => ({ ...f, contacts: { ...f.contacts, [k]: v } }));
   const send = async () => {
     try {
-      await saveContent(form, 'review');
+      // A listing already edited as a whole (App items) keeps those edits; only the verification
+      // and contacts change.
+      const existing = await getContent(row.id);
+      const raw = existing ? JSON.parse(existing.json) : null;
+      if (raw?.raw) {
+        const { id: _id, module: _module, ...verified } = toAppItem(form).item;
+        await saveContent({ ...raw, item: { ...raw.item, ...verified } }, 'review');
+      } else await saveContent(form, 'review');
       onDone(`${row.title.en}: verification sent to the review queue.`);
     } catch (e) {
       setMessage(`Not saved: ${e.message}`);

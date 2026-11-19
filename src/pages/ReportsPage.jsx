@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { useSession } from '../App';
 import { can, hideItem, listReports, publishModule, resolveReport } from '../services/data';
 import { Loadable, useLoad, when } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
 
 const TABS = [
   ['removal', 'Removal requests'],
@@ -22,7 +23,7 @@ export default function ReportsPage() {
   };
   const hideNow = async (report, data) => {
     if (!data.targetId || !data.targetModule) return;
-    if (!window.confirm(`Hide ${data.targetId} from the app now?`)) return;
+    if (!await ask(`Hide ${data.targetId} from the app now?`)) return;
     await hideItem(data.targetId, data.targetModule, `Removal request ${report.id}`);
     await publishModule(data.targetModule, `Hidden after removal request ${report.id}`);
     await resolveReport(report.id, 'hidden');
@@ -41,7 +42,7 @@ export default function ReportsPage() {
           </button>
         ))}
       </div>
-      {message ? <p className="ok">{message}</p> : null}
+      <Notice text={message} />
       <Loadable state={state} empty="No open reports.">
         {reports => {
           const list = reports.map(r => ({ r, d: JSON.parse(r.json) })).filter(({ r }) => r.mode === tab || (tab === 'feedback' && !TABS.some(([k]) => k === r.mode)));

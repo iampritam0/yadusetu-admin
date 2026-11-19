@@ -34,11 +34,45 @@ export function useLoad(load, deps = []) {
   return { ...state, reload };
 }
 
+// Grey placeholder blocks shaped like the content while it loads.
+export function Skeleton({ rows = 5 }) {
+  return (
+    <div className="skeleton" aria-busy="true" aria-label="Loading">
+      <span className="sk sk-title" />
+      {Array.from({ length: rows }, (_, i) => (
+        <span key={i} className="sk sk-row" style={{ width: `${92 - ((i * 13) % 30)}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export function Empty({ children }) {
+  return (
+    <div className="empty">
+      <span className="empty-icon">○</span>
+      <p>{children}</p>
+    </div>
+  );
+}
+
 export function Loadable({ state, empty, children }) {
-  if (state.loading) return <p className="muted">Loading…</p>;
+  if (state.loading) return <Skeleton />;
   if (state.error) return <p className="error">Could not load: {state.error}</p>;
-  if (!state.data || (Array.isArray(state.data) && state.data.length === 0)) return <p className="empty">{empty}</p>;
+  if (!state.data || (Array.isArray(state.data) && state.data.length === 0)) return <Empty>{empty}</Empty>;
   return children(state.data);
+}
+
+// Warns before closing or reloading the tab while there are unsaved changes.
+export function useUnsavedWarning(dirty) {
+  useEffect(() => {
+    if (!dirty) return undefined;
+    const warn = e => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 }
 
 export const when = ts => (ts?.toDate ? ts.toDate().toLocaleString('en-IN') : ts ? new Date(ts).toLocaleString('en-IN') : '—');

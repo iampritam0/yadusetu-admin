@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { useSession } from '../App';
 import { can, listMedia, mediaComplete, removeMedia, saveMedia } from '../services/data';
 import { Bilingual, Loadable, useLoad } from '../components/ui';
+import { ask } from '../components/feedback';
 
 const LICENCES = ['CC0', 'Public domain', 'CC BY 4.0', 'CC BY-SA 4.0', 'CC BY 3.0', 'CC BY-SA 3.0', 'CC BY 2.0', 'CC BY-SA 2.0', 'GODL-India', 'Own work (YaduSetu)'];
 const blank = () => ({ url: '', page: '', credit: '', licence: '', isIllustration: false, alt: { en: '', hi: '' } });
@@ -139,7 +140,7 @@ export default function MediaPage() {
                           <button
                             className="btn small danger"
                             onClick={async () => {
-                              if (window.confirm('Remove this image from the library? Items that already use it keep their copy.')) {
+                              if (await ask('Remove this image from the library? Items that already use it keep their copy.')) {
                                 await removeMedia(m.id);
                                 state.reload();
                               }

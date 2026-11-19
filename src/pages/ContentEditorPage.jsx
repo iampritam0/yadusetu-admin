@@ -2,12 +2,13 @@ import { Tr } from '../i18n';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useSession } from '../App';
-import { MODULES, can, getCatalog, getContent, hideItem, listMedia, mediaComplete, saveContent } from '../services/data';
+import { MODULES, can, getCatalog, getContent, hideItem, listMedia, mediaComplete, saveContent, moduleName } from '../services/data';
 import PhonePreview from '../components/PhonePreview';
 import { loadLocalDraft, saveLocalDraft, clearLocalDraft } from '../services/localDraft';
 import { findDuplicates } from '../services/duplicates';
 import { EVIDENCE, TYPES, checklist } from '../services/appItem';
 import { Bilingual, StatusPill } from '../components/ui';
+import { ask, Notice } from '../components/feedback';
 
 const blank = (params) => ({
   id: '',
@@ -49,8 +50,14 @@ export default function ContentEditorPage() {
       return;
     }
     getContent(id).then(doc => {
+      const saved = doc ? JSON.parse(doc.json) : null;
+      // Whole-item edits, verifications and hidden items open in the item editor instead.
+      if (saved && (saved.raw || saved.type === 'gaushalaVerification' || saved.type === 'hidden' || saved.type === 'moduleMeta')) {
+        navigate(saved.type === 'moduleMeta' ? `/categories?module=${doc.module}` : `/items/${doc.module}/${encodeURIComponent(id)}`, { replace: true });
+        return;
+      }
       if (doc) {
-        setForm(JSON.parse(doc.json));
+        setForm(saved);
         setMeta({ status: doc.status, authorUid: doc.authorUid, reviewNote: doc.reviewNote });
       }
       const local = loadLocalDraft(id);
@@ -108,7 +115,7 @@ export default function ContentEditorPage() {
         <h1>
           <Tr>{id ? 'Edit item' : 'New item'}</Tr>
         </h1>
-        {message ? <p className="ok">{message}</p> : null}
+        <Notice text={message} />
         {form.type === 'gaushalaVerification' ? (
           <p className="review-note">
             This is a gaushala verification. Change it from <a href="/gaushala">Gaushala verification</a> instead of here.
@@ -146,7 +153,7 @@ export default function ContentEditorPage() {
             <label>Module</label>
             <select value={form.module} onChange={e => set('module', e.target.value)}>
               {MODULES.map(m => (
-                <option key={m}>{m}</option>
+                <option key={m} value={m}>{moduleName(m)}</option>
               ))}
             </select>
           </div>
@@ -335,7 +342,7 @@ export default function ContentEditorPage() {
             className="btn danger"
             disabled={busy}
             onClick={async () => {
-              if (window.confirm(`Hide "${form.id}" from the app at the next publish?`)) {
+              if (await ask(`Hide "${form.id}" from the app at the next publish?`)) {
                 await hideItem(form.id, form.module, 'Hidden from editor');
                 setMeta(m => ({ ...m, status: 'removed' }));
               }
