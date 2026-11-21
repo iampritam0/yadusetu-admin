@@ -127,3 +127,11 @@ kbd { font-family: inherit; font-size: 11px; font-weight: 600; color: var(--mute
 .search-btn { flex: 0 1 300px; min-width: 0; }
 .search-btn span { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 @media (max-width: 1250px) and (min-width: 901px) { .search-btn span { display: none; } .search-btn { flex: 0 0 auto; } }
+.login-form { display: flex; flex-direction: column; gap: 12px; }
+.login-form input { text-align: center; font-size: 17px; letter-spacing: 1px; padding: 10px 12px; }
+.phone-input { display: flex; align-items: stretch; border: 1px solid var(--line-strong); border-radius: var(--radius-sm); background: var(--white); overflow: hidden; }
+.phone-input:focus-within { border-color: var(--saffron); box-shadow: var(--ring); }
+.phone-input span { display: grid; place-items: center; padding: 0 12px; background: var(--surface-2); color: var(--muted); font-weight: 600; border-right: 1px solid var(--line); }
+.phone-input input { border: 0; border-radius: 0; text-align: left; box-shadow: none; }
+.phone-input input:focus { box-shadow: none; }
+.login-form .btn.ghost { align-self: center; }
