@@ -95,7 +95,7 @@ export default function ContentListPage() {
         </select>
         <select value={status} onChange={e => set('status', e.target.value)}>
           <option value="">Any status</option>
-          {['draft', 'review', 'published', 'removed'].map(s => (
+          {['draft', 'review', 'published', 'removed', 'archived'].map(s => (
             <option key={s}>{s}</option>
           ))}
         </select>
@@ -163,7 +163,10 @@ export default function ContentListPage() {
                       </td>
                       <td>
                         <Link to={item.module === 'gaushala' ? '/gaushala' : `/content/${encodeURIComponent(item.id)}`}>{item.title}</Link>
-                        <div className="muted small">{item.id}</div>
+                        <div className="muted small">
+                          {item.id}
+                          {item.autoNews ? ' · Added automatically from a news search' : ''}
+                        </div>
                         {item.reviewNote && item.status === 'draft' ? <div className="small error">Returned: {item.reviewNote}</div> : null}
                       </td>
                       <td>{item.module}</td>
