@@ -57,7 +57,7 @@ export default function AdsPage() {
     else next.add(key);
     return [...next];
   };
-  const errors = ['banner', 'rectangle'].map(k => unitProblem(units[k])).filter(Boolean);
+  const errors = ['banner', 'rectangle', 'rewarded'].map(k => unitProblem(units[k])).filter(Boolean);
   const save = async () => {
     if (!await ask('Apply these ad settings to every phone?')) return;
     try {
@@ -105,6 +105,7 @@ export default function AdsPage() {
           {[
             ['banner', 'Banner unit (lists and pages)'],
             ['rectangle', 'Medium rectangle unit (inside articles)'],
+            ['rewarded', 'Rewarded unit (before the Parishad form is sent, and to open or download the member card)'],
           ].map(([key, label]) => (
             <div className="field" key={key}>
               <label>

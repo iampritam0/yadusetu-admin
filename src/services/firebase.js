@@ -29,6 +29,8 @@ if (emulated) {
 // phone SMS cost about ₹6 each). A correct OTP returns a custom token for the number's Firebase
 // account, so admin roles (admins/{uid}) stay the same. Returns an object with confirm(code).
 const functions = app ? getFunctions(app, 'asia-south1') : null;
+// Calls one of our Cloud Functions (yadusetu repo, functions/) and returns its result.
+export const callFn = async (name, data) => (await httpsCallable(functions, name)(data)).data;
 export async function sendOtp(phone) {
   await httpsCallable(functions, 'sendOtp')({ phone });
   return {

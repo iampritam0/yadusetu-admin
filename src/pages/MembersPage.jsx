@@ -15,6 +15,7 @@ import { OCCUPATIONS, POSTS, POST_LEVELS, approvePost, can, listMembers, listPos
 import { Loadable, useLoad, when } from '../components/ui';
 import { ask, tell } from '../components/feedback';
 import { maskPhone } from './UsersPage';
+import { callFn } from '../services/firebase';
 
 const STATUS = { pending: 'review', approved: 'published', rejected: 'removed', offered: 'changed' };
 const STATUS_TEXT = { pending: 'to confirm', approved: 'confirmed', rejected: 'turned down', offered: 'offer sent' };
@@ -28,8 +29,138 @@ const FILTERS = [
 
 const age = m => (m.birthYear ? new Date().getFullYear() - Number(m.birthYear) : null);
 const area = m => [m.village, m.block, m.district, m.state].filter(Boolean).join(', ');
+const fullAddress = m => [m.addressLine, m.village, m.block, m.district, m.state, m.pincode].filter(Boolean).join(', ');
+const dobText = d => (d && /^\d{4}-\d{2}-\d{2}$/.test(d) ? d.split('-').reverse().join('/') : '—');
+const CARD_TEXT = { pending: 'to review', approved: 'card approved', rejected: 'card rejected' };
+const CARD_PILL = { pending: 'review', approved: 'published', rejected: 'removed' };
+const img = b64 => (b64 ? `data:image/jpeg;base64,${b64}` : null);
+
+// One card waiting for review: details as on Aadhaar, address, card photo and Aadhaar image.
+// Approve or reject; the Aadhaar image is deleted on the server either way (functions/parishad.js).
+function CardReview({ m, onDone }) {
+  const [images, setImages] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const load = async () => {
+    setBusy(true);
+    try {
+      setImages(await callFn('getKycImages', { uid: m.id }));
+    } catch (e) {
+      tell(`Could not load the photos: ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const decide = async approve => {
+    if (!approve && !note.trim()) return tell('Write why the card is rejected, so the member can fix it.');
+    if (!(await ask(approve ? `Approve ${m.name}'s card? Their Aadhaar image will be deleted now.` : `Reject ${m.name}'s card? They see your reason and can send it again. Their Aadhaar image will be deleted now.`))) return;
+    setBusy(true);
+    try {
+      await callFn('reviewCard', { uid: m.id, approve, note: note.trim() });
+      tell(approve ? `${m.name}'s card is approved. Aadhaar image deleted.` : `${m.name}'s card was rejected. Aadhaar image deleted.`);
+      onDone();
+    } catch (e) {
+      tell(`Not done: ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="kyc">
+      <div className="kyc-details">
+        <b className="member-app-name">{m.name}</b>
+        <div className="muted small">{m.memberId} · sent {when(m.cardSubmittedAt)}</div>
+        <dl className="kyc-list">
+          <dt>Father / husband</dt><dd>{m.fatherName || '—'}</dd>
+          <dt>Gender</dt><dd>{m.gender || '—'}</dd>
+          <dt>Date of birth</dt><dd>{dobText(m.dob)}</dd>
+          <dt>Address</dt><dd>{fullAddress(m) || '—'}</dd>
+          <dt>Aadhaar ends in</dt><dd><b>{m.aadhaarLast4 || '—'}</b></dd>
+          <dt>Mobile</dt><dd>{m.phone ? `+91 ${m.phone}` : '—'}</dd>
+          {postLabel(m) ? (<><dt>Applied for</dt><dd>{postLabel(m)}</dd></>) : null}
+        </dl>
+      </div>
+      <div className="kyc-images">
+        {images ? (
+          <>
+            <figure><figcaption>Card photo</figcaption>{images.card ? <img src={img(images.card)} alt="Card" className="kyc-photo" /> : <span className="error small">missing</span>}</figure>
+            <figure><figcaption>Aadhaar (check name, date of birth, last 4 digits)</figcaption>{images.aadhaar ? <img src={img(images.aadhaar)} alt="Aadhaar" className="kyc-aadhaar" /> : <span className="error small">missing</span>}</figure>
+          </>
+        ) : (
+          <button className="btn small" onClick={load} disabled={busy}>Show photo and Aadhaar</button>
+        )}
+      </div>
+      <div className="kyc-actions">
+        <input placeholder="Reason if rejecting (the member sees it)" value={note} maxLength={200} onChange={e => setNote(e.target.value)} />
+        <div className="row wrap">
+          <button className="btn primary small" disabled={busy || !images} onClick={() => decide(true)} title={images ? '' : 'Look at the photo and Aadhaar first'}>Approve card</button>
+          <button className="btn small danger" disabled={busy} onClick={() => decide(false)}>Reject</button>
+        </div>
+        <span className="muted small">The Aadhaar image is deleted from the server as soon as you approve or reject.</span>
+      </div>
+    </div>
+  );
+}
+
+function PhotoChange({ m, onDone }) {
+  const [images, setImages] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [note, setNote] = useState('');
+  const load = async () => {
+    setBusy(true);
+    try {
+      setImages(await callFn('getKycImages', { uid: m.id }));
+    } catch (e) {
+      tell(`Could not load the photos: ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  const decide = async approve => {
+    setBusy(true);
+    try {
+      await callFn('reviewPhotoChange', { uid: m.id, approve, note: note.trim() });
+      tell(approve ? `${m.name}'s card now has the new photo.` : `New photo turned down; the card keeps the old one.`);
+      onDone();
+    } catch (e) {
+      tell(`Not done: ${e.message}`);
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="kyc">
+      <div className="kyc-details">
+        <b className="member-app-name">{m.name}</b>
+        <div className="muted small">{m.memberId} · asked {when(m.photoChangeAt)}</div>
+      </div>
+      <div className="kyc-images">
+        {images ? (
+          <>
+            <figure><figcaption>Now on the card</figcaption>{images.current ? <img src={img(images.current)} alt="Current" className="kyc-photo" /> : <span className="muted small">none</span>}</figure>
+            <figure><figcaption>New photo</figcaption>{images.photoChange ? <img src={img(images.photoChange)} alt="New" className="kyc-photo" /> : <span className="error small">missing</span>}</figure>
+          </>
+        ) : (
+          <button className="btn small" onClick={load} disabled={busy}>Show photos</button>
+        )}
+      </div>
+      <div className="kyc-actions">
+        <input placeholder="Reason if turning down (optional)" value={note} maxLength={200} onChange={e => setNote(e.target.value)} />
+        <div className="row wrap">
+          <button className="btn primary small" disabled={busy || !images} onClick={() => decide(true)}>Use new photo</button>
+          <button className="btn small" disabled={busy} onClick={() => decide(false)}>Turn down</button>
+        </div>
+      </div>
+    </div>
+  );
+}
 const millis = ts => ts?.toMillis?.() ?? (ts ? Date.parse(ts) : 0);
 const titleOf = (level, post) => `${POST_LEVELS[level] ?? level} ${POSTS[post] ?? post}`;
+
+function CardPill({ m }) {
+  if (!m.cardStatus) return <span className="muted small">not verified</span>;
+  return <span className={`pill pill-${CARD_PILL[m.cardStatus]}`}>{CARD_TEXT[m.cardStatus]}</span>;
+}
 
 function PostPill({ m }) {
   const label = postLabel(m);
@@ -228,6 +359,8 @@ function MembersView({ members, slots, onChange }) {
   const sorted = useMemo(() => [...members].sort((a, b) => millis(b.joinedAt) - millis(a.joinedAt)), [members]);
   const pending = sorted.filter(m => m.role === 'post' && (m.postStatus || 'pending') === 'pending');
   const offered = sorted.filter(m => m.postStatus === 'offered');
+  const cardsToReview = sorted.filter(m => m.cardStatus === 'pending').reverse();
+  const photoChanges = sorted.filter(m => m.photoChange === 'pending');
   const bearers = sorted.filter(m => m.role === 'post' && m.postStatus === 'approved');
   const states = useMemo(() => [...new Set(sorted.map(m => m.state).filter(Boolean))].sort(), [sorted]);
   const thisMonth = sorted.filter(m => Date.now() - millis(m.joinedAt) < 30 * 86_400_000).length;
@@ -275,6 +408,10 @@ function MembersView({ members, slots, onChange }) {
           <span>Joined in the last 30 days</span>
         </div>
         <div className="tile">
+          <b>{cardsToReview.length}</b>
+          <span>Cards to review</span>
+        </div>
+        <div className="tile">
           <b>{pending.length}</b>
           <span>Posts to confirm</span>
         </div>
@@ -287,6 +424,23 @@ function MembersView({ members, slots, onChange }) {
           <span>States</span>
         </div>
       </div>
+
+      <div className="card">
+        <h2>
+          Cards to review {cardsToReview.length ? <span className="member-count">{cardsToReview.length}</span> : null}
+        </h2>
+        <p className="muted small">Check that the name, date of birth and last 4 digits match the Aadhaar, and that the photo is a real, clear face. Only approved members get their ID card, tick and QR verification.</p>
+        {mayDecide ? (cardsToReview.length ? cardsToReview.map(m => <CardReview key={m.id} m={m} onDone={onChange} />) : <p className="empty">No card is waiting for review.</p>) : <p className="muted small">A master or super admin reviews cards.</p>}
+      </div>
+
+      {photoChanges.length ? (
+        <div className="card">
+          <h2>
+            Card photo changes <span className="member-count">{photoChanges.length}</span>
+          </h2>
+          {mayDecide ? photoChanges.map(m => <PhotoChange key={m.id} m={m} onDone={onChange} />) : <p className="muted small">A master or super admin reviews photo changes.</p>}
+        </div>
+      ) : null}
 
       <div className="card">
         <h2>
@@ -333,6 +487,7 @@ function MembersView({ members, slots, onChange }) {
             <thead>
               <tr>
                 <th>Member</th>
+                <th>Card</th>
                 <th>Post</th>
                 <th>Area</th>
                 <th>Details</th>
@@ -348,6 +503,9 @@ function MembersView({ members, slots, onChange }) {
                     <b>{m.name}</b>
                     <div className="muted small">{m.memberId}</div>
                     {m.fatherName ? <div className="muted small">s/o, w/o {m.fatherName}</div> : null}
+                  </td>
+                  <td>
+                    <CardPill m={m} />
                   </td>
                   <td>
                     <PostPill m={m} />

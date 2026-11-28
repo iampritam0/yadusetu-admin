@@ -41,7 +41,7 @@
 .role-reviewer { color: var(--blue); }
 .icon-btn { display: inline-grid; place-items: center; width: 36px; height: 36px; border-radius: 9px; border: 1px solid var(--line); background: var(--white); color: var(--muted); cursor: pointer; transition: background 0.12s, color 0.12s; }
 .icon-btn:hover { background: var(--surface-2); color: var(--navy); }
-.page { padding: 28px 32px 64px; width: 100%; max-width: 1280px; }
+.page { padding: 28px 32px 64px; width: 100%; max-width: none; }
 .loading-bar { height: 3px; width: 40%; border-radius: 3px; background: linear-gradient(90deg, var(--saffron), var(--gold)); animation: load 1s ease-in-out infinite alternate; }
 @keyframes load { from { margin-left: 0; } to { margin-left: 60%; } }
 
