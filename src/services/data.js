@@ -33,11 +33,20 @@ export const can = {
 
 const rows = snap => snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
+// The signed-in admin's display name: the name saved on the Roles page (admins/{uid}.name), else
+// the masked mobile number. OTP accounts have no Firebase displayName or email, which showed "?".
+export const adminName = (user, admin) =>
+  admin?.name?.trim() || user?.displayName || user?.email || (user?.phoneNumber ? `•••••${user.phoneNumber.slice(-4)}` : 'Admin');
+let actorName = null;
+export const setActorName = name => {
+  actorName = name;
+};
+
 // Runs `write(batch, auditId)` together with the audit entry describing it.
 async function audited(action, target, write, note = '') {
   const batch = writeBatch(db);
   const auditRef = doc(collection(db, 'auditLogs'));
-  batch.set(auditRef, { actorUid: auth.currentUser.uid, actorName: auth.currentUser.displayName ?? auth.currentUser.email, action, target, note, at: serverTimestamp() });
+  batch.set(auditRef, { actorUid: auth.currentUser.uid, actorName: actorName ?? auth.currentUser.displayName ?? auth.currentUser.email ?? auth.currentUser.phoneNumber ?? null, action, target, note, at: serverTimestamp() });
   await write(batch, auditRef.id);
   await batch.commit();
 }

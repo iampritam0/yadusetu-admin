@@ -1,5 +1,6 @@
 import { useSession } from '../App';
 import { useLang, Tr } from '../i18n';
+import { adminName } from '../services/data';
 
 export default function SettingsPage() {
   const { lang, setLang } = useLang();
@@ -29,7 +30,7 @@ export default function SettingsPage() {
         <div className="field">
           <label>Signed in as</label>
           <p>
-            {user.displayName ?? user.email} · <b>{admin.role}</b>
+            {adminName(user, admin)} · <b>{admin.role}</b>
           </p>
           <p className="muted small">
             UID <code>{user.uid}</code> (a Super Admin adds this on the Roles page)

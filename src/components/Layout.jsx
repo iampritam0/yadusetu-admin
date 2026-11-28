@@ -2,7 +2,7 @@ import { Suspense, useEffect, useMemo, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router-dom';
 import { useSession } from '../App';
 import { emulated, logOut } from '../services/firebase';
-import { ROLE_INFO, badgeCounts } from '../services/data';
+import { ROLE_INFO, adminName, badgeCounts } from '../services/data';
 import { usePanelBrand } from '../services/brand';
 import { useLang } from '../i18n';
 import Icon from './Icon';
@@ -125,7 +125,7 @@ export default function Layout() {
     .flatMap(s => s.items.map(i => ({ ...i, group: s.group })))
     .filter(i => (i.to === '/' ? pathname === '/' : pathname === i.to || pathname.startsWith(`${i.to}/`)))
     .sort((a, b) => b.to.length - a.to.length)[0];
-  const name = user.displayName ?? user.email;
+  const name = adminName(user, admin);
   // A page above this admin's role (opened from a link): explain instead of showing a page that cannot save.
   const blocked = NAV.flatMap(s => s.items).find(i => i.to !== '/' && (pathname === i.to || pathname.startsWith(`${i.to}/`)) && !mayOpen(i, admin.role));
 

@@ -2,7 +2,7 @@ import { createContext, lazy, useContext, useEffect, useState } from 'react';
 import { Navigate, Route, Routes } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, configured, logOut } from './services/firebase';
-import { getAdmin } from './services/data';
+import { adminName, getAdmin, setActorName } from './services/data';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
@@ -53,6 +53,7 @@ export default function App() {
         setSession({ loading: false, user: null, admin: null, error: `This account is not an admin. Ask a Super Admin to add UID ${user.uid}.` });
         return;
       }
+      setActorName(adminName(user, admin));
       setSession({ loading: false, user, admin, error: null });
     });
   }, []);

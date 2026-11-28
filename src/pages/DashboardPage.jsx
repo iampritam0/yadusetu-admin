@@ -1,7 +1,7 @@
 import { Tr, useLang } from '../i18n';
 import { Link } from 'react-router-dom';
 import { useSession } from '../App';
-import { analytics, counts, getAppConfig, getHomeConfig, moduleName } from '../services/data';
+import { adminName, analytics, counts, getAppConfig, getHomeConfig, moduleName } from '../services/data';
 import { BarList, ColumnChart, SplitBar } from '../components/charts';
 import { mayOpen } from '../components/Layout';
 import { emulated } from '../services/firebase';
@@ -122,7 +122,7 @@ export default function DashboardPage() {
   const { user, admin } = useSession();
   const { t } = useLang();
   const state = useLoad(loadDashboard);
-  const first = String(user.displayName ?? user.email ?? '').split(/[\s@]/)[0];
+  const first = adminName(user, admin).split(/[\s@]/)[0];
   const data = state.data;
 
   return (
