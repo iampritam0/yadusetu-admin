@@ -454,7 +454,8 @@ export const listMembers = async () => rows(await getDocs(query(collection(db, '
 // One holder per post per area: posts/{slotId}, e.g. "president~district:haryana|rewari", held or
 // offered. Same rules as the app (app/src/data/parishad.js) — keep both in step. A slot that exists
 // cannot be created again (Firestore rules), so a post never gets two holders.
-const norm = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+// Letters and digits only, so "Kosli." and "kosli" are the same area.
+const norm = value => String(value ?? '').normalize('NFC').toLowerCase().replace(/[^\p{L}\p{M}\p{N}]+/gu, ' ').trim();
 export function postArea(member, level) {
   const parts = { national: [], state: [member.state], district: [member.state, member.district], block: [member.state, member.district, member.block], village: [member.state, member.district, member.village] }[level];
   if (!parts || parts.some(p => !norm(p))) return null;
