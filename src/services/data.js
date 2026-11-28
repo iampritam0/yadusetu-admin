@@ -1,7 +1,8 @@
 // All Firestore reads and writes of the panel. Every write goes in a batch with an auditLogs
 // entry, because the security rules (firebase/firestore.rules) reject unaudited writes.
 import { collection, doc, getCountFromServer, getDoc, getDocs, limit, orderBy, query, serverTimestamp, where, writeBatch } from 'firebase/firestore';
-import { auth, db } from './firebase';
+import { getDownloadURL, ref as storageRef, uploadBytes } from 'firebase/storage';
+import { auth, db, storage } from './firebase';
 import { toAppItem } from './appItem';
 
 export const MODULES = ['history', 'personalities', 'ahirRegiment', 'population', 'gaushala', 'culture', 'achievements', 'seva', 'events', 'news'];
@@ -193,6 +194,27 @@ export async function getAppConfig() {
 export const saveAppConfig = config => audited('config.update', 'config/app', (batch, auditId) => batch.set(doc(db, 'config', 'app'), { json: JSON.stringify(config), auditId }));
 
 // Home screen extras (banner, festival hero, featured item, thought of the day); reviewers may edit.
+// Home carousel picture: shrunk in the browser to at most 1600 px wide JPEG (~200–400 KB) and
+// stored at home/{id}.jpg (public read; only admins who can publish may write, storage.rules).
+// Returns the https address the app loads.
+export async function uploadHomeImage(file) {
+  if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file (JPG, PNG or WebP).');
+  const bitmap = await createImageBitmap(file);
+  const scale = Math.min(1, 1600 / bitmap.width);
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.round(bitmap.width * scale);
+  canvas.height = Math.round(bitmap.height * scale);
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  bitmap.close?.();
+  const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
+  if (!blob) throw new Error('Could not read this image.');
+  if (blob.size > 1.5 * 1024 * 1024) throw new Error('The image is still too large after shrinking. Try a smaller one.');
+  const path = `home/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
+  const target = storageRef(storage, path);
+  await uploadBytes(target, blob, { contentType: 'image/jpeg', cacheControl: 'public, max-age=31536000' });
+  return getDownloadURL(target);
+}
+
 export async function getHomeConfig() {
   const snap = await getDoc(doc(db, 'config', 'home'));
   return snap.exists() ? JSON.parse(snap.data().json) : {};

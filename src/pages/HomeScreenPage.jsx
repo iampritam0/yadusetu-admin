@@ -1,4 +1,4 @@
-// Home screen extras the app shows live (config/home): announcement banner, festival hero,
+// Home screen extras the app shows live (config/home): announcement banner, hero carousel, festival hero,
 // featured item and thought of the day. Open apps pick changes up within about 5 minutes.
 import { Tr } from '../i18n';
 import { useEffect, useState } from 'react';
@@ -7,6 +7,7 @@ import { MODULES, can, countVotes, getHomeConfig, listContent, saveHomeConfig, m
 import { Bilingual, Skeleton } from '../components/ui';
 import PhonePreview from '../components/PhonePreview';
 import { ask, Notice } from '../components/feedback';
+import CarouselEditor, { carouselProblems } from '../components/CarouselEditor';
 
 // India date (the app shows banners by IST too).
 const today = () => new Date(Date.now() + 330 * 60 * 1000).toISOString().slice(0, 10);
@@ -81,6 +82,7 @@ export function homeProblems(home) {
   for (const entry of [home.banner, home.hero, home.poll]) {
     if (entry?.from && entry?.until && entry.until < entry.from) problems.push('"Show until" is before "Show from".');
   }
+  problems.push(...carouselProblems(home.carousel));
   return problems;
 }
 
@@ -142,6 +144,9 @@ export default function HomeScreenPage() {
               <p className="muted small">People can close the banner; changing its text shows it to them again.</p>
             </>
           ) : null}
+
+          <h2>Home carousel</h2>
+          <CarouselEditor carousel={home.carousel} onChange={v => set('carousel', v)} LinkPicker={LinkPicker} DateWindow={DateWindow} />
 
           <h2>Festival hero</h2>
           <label className="switch">

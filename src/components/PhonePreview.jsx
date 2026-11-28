@@ -57,6 +57,14 @@ function HomePreview({ home, lang }) {
         <strong>{pick(home.hero?.title, lang) || (lang === 'hi' ? 'इतिहास से जुड़ें' : 'Connect with your history')}</strong>
         <span className="p-btn">{pick(home.hero?.cta?.label, lang) || (lang === 'hi' ? 'विरासत देखें' : 'Explore heritage')}</span>
       </div>
+      {home.carousel?.slides?.length ? (
+        <div className="p-slides" title="Carousel slides, in order">
+          {home.carousel.keepDefault !== false ? <i className="p-slide-default" /> : null}
+          {home.carousel.slides.map(slide => (
+            <i key={slide.id} style={slide.imageUrl ? { backgroundImage: `url("${slide.imageUrl}")` } : undefined} />
+          ))}
+        </div>
+      ) : null}
       <div className="p-tiles">
         {Array.from({ length: 5 }, (_, i) => (
           <i key={i} />
