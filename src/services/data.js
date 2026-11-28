@@ -450,12 +450,75 @@ export const POSTS = {
 export const OCCUPATIONS = { student: 'Student', farmer: 'Farmer', job: 'Private job', business: 'Business', service: 'Govt. service', homemaker: 'Homemaker', other: 'Other' };
 export const postLabel = m => (m.role === 'post' && m.post ? `${POST_LEVELS[m.postLevel] ?? m.postLevel} ${POSTS[m.post] ?? m.post}` : null);
 export const listMembers = async () => rows(await getDocs(query(collection(db, 'members'), limit(5000))));
-export const decidePost = (member, postStatus) =>
-  audited(`member.post.${postStatus}`, `members/${member.id}`, (batch, auditId) =>
-    batch.update(doc(db, 'members', member.id), { postStatus, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), auditId }),
+
+// One holder per post per area: posts/{slotId}, e.g. "president~district:haryana|rewari", held or
+// offered. Same rules as the app (app/src/data/parishad.js) — keep both in step. A slot that exists
+// cannot be created again (Firestore rules), so a post never gets two holders.
+const norm = value => String(value ?? '').trim().toLowerCase().replace(/\s+/g, ' ');
+export function postArea(member, level) {
+  const parts = { national: [], state: [member.state], district: [member.state, member.district], block: [member.state, member.district, member.block], village: [member.state, member.district, member.village] }[level];
+  if (!parts || parts.some(p => !norm(p))) return null;
+  return { key: `${level}:${parts.length ? parts.map(norm).join('|') : 'india'}`, label: parts.length ? [...parts].reverse().map(p => String(p).trim()).join(', ') : 'India' };
+}
+export function postSlotId(member, level, post) {
+  const area = postArea(member, level);
+  return area ? `${post}~${area.key}`.replace(/\//g, '-') : null;
+}
+export const listPosts = async () => rows(await getDocs(query(collection(db, 'posts'), limit(5000))));
+
+const slotData = (member, level, post, status, auditId) => {
+  const area = postArea(member, level);
+  return { status, uid: member.id, memberId: member.memberId ?? '', name: member.name ?? '', level, post, areaKey: area.key, areaLabel: area.label, at: serverTimestamp(), auditId };
+};
+async function freeSlot(member, level, post) {
+  const slot = postSlotId(member, level, post);
+  if (!slot) throw new Error(level === 'block' ? 'This member has no block in their address.' : level === 'village' ? 'This member has no village in their address.' : 'The address is incomplete for this level.');
+  const existing = await getDoc(doc(db, 'posts', slot));
+  if (existing.exists() && existing.data().uid !== member.id) {
+    const e = existing.data();
+    throw new Error(`${POST_LEVELS[level]} ${POSTS[post]} for ${postArea(member, level).label} is already ${e.status === 'offered' ? 'offered to' : 'held by'} ${e.name || 'another member'}.`);
+  }
+  return slot;
+}
+
+// Confirm the post asked for: reserves the slot and makes the member its holder.
+export async function approvePost(member) {
+  const slot = await freeSlot(member, member.postLevel, member.post);
+  return audited('member.post.approved', `members/${member.id}`, (batch, auditId) => {
+    batch.set(doc(db, 'posts', slot), slotData(member, member.postLevel, member.post, 'held', auditId));
+    batch.update(doc(db, 'members', member.id), { postStatus: 'approved', postSlot: slot, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), auditId });
+  }, `${member.name ?? ''}: ${postLabel(member) ?? ''}`);
+}
+export const rejectPost = member =>
+  audited('member.post.rejected', `members/${member.id}`, (batch, auditId) =>
+    batch.update(doc(db, 'members', member.id), { postStatus: 'rejected', reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), auditId }),
     `${member.name ?? ''}: ${postLabel(member) ?? ''}`,
   );
-export const removeMember = member => audited('member.remove', `members/${member.id}`, batch => batch.delete(doc(db, 'members', member.id)), member.name ?? '');
+// Offer a different post instead: the slot is reserved for them until they accept or decline in the
+// app (respondToPostOffer Cloud Function).
+export async function offerPost(member, level, post) {
+  const slot = await freeSlot(member, level, post);
+  return audited('member.post.offered', `members/${member.id}`, (batch, auditId) => {
+    batch.set(doc(db, 'posts', slot), slotData(member, level, post, 'offered', auditId));
+    batch.update(doc(db, 'members', member.id), { postStatus: 'offered', offerLevel: level, offerPost: post, offerSlot: slot, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), auditId });
+  }, `${member.name ?? ''}: offered ${POST_LEVELS[level]} ${POSTS[post]} instead of ${postLabel(member) ?? ''}`);
+}
+export const withdrawOffer = member =>
+  audited('member.offer.withdrawn', `members/${member.id}`, (batch, auditId) => {
+    if (member.offerSlot) batch.delete(doc(db, 'posts', member.offerSlot));
+    batch.update(doc(db, 'members', member.id), { postStatus: 'pending', offerLevel: '', offerPost: '', offerSlot: '', auditId });
+  }, member.name ?? '');
+// Take someone off their post: the slot opens for others, they stay a member.
+export const removeFromPost = member =>
+  audited('member.post.removed', `members/${member.id}`, (batch, auditId) => {
+    if (member.postSlot) batch.delete(doc(db, 'posts', member.postSlot));
+    batch.update(doc(db, 'members', member.id), { role: 'member', post: '', postLevel: '', postStatus: '', postSlot: '', auditId });
+  }, `${member.name ?? ''}: ${postLabel(member) ?? ''}`);
+export const removeMember = member =>
+  audited('member.remove', `members/${member.id}`, batch => {
+    for (const slot of [member.postSlot, member.offerSlot]) if (slot) batch.delete(doc(db, 'posts', slot));
+    batch.delete(doc(db, 'members', member.id));
+  }, member.name ?? '');
 
 export const deleteAccountEntry = key => audited('account.forget', `accountStatus/${key}`, batch => batch.delete(doc(db, 'accountStatus', key)));
 
