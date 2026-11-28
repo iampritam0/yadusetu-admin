@@ -1,11 +1,12 @@
 import { createContext, lazy, useContext, useEffect, useState } from 'react';
-import { Navigate, Route, Routes } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, configured, logOut } from './services/firebase';
 import { adminName, getAdmin, setActorName } from './services/data';
 import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
+import VerifyPage from './pages/VerifyPage';
 
 // Pages load on first visit, so the login screen and dashboard open quickly.
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -38,6 +39,7 @@ const Session = createContext(null);
 export const useSession = () => useContext(Session);
 
 export default function App() {
+  const { pathname } = useLocation();
   const [session, setSession] = useState({ loading: configured, user: null, admin: null, error: null });
 
   useEffect(() => {
@@ -58,6 +60,9 @@ export default function App() {
     });
   }, []);
 
+  // The QR code on a member's ID card opens /verify/<member no.>: public, no sign-in.
+  const verify = pathname.match(/^\/verify\/([^/]+)\/?$/);
+  if (verify) return <VerifyPage memberId={verify[1]} />;
   if (!configured) return <SetupPage />;
   if (session.loading) return <div className="center muted">Loading…</div>;
   if (!session.user) return <LoginPage error={session.error} />;
