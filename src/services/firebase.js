@@ -1,6 +1,7 @@
 // Firebase web SDK setup for the admin panel (settings in .env.local, see .env.example).
 import { initializeApp } from 'firebase/app';
-import { RecaptchaVerifier, connectAuthEmulator, getAuth, signInWithEmailAndPassword, signInWithPhoneNumber, signOut } from 'firebase/auth';
+import { connectAuthEmulator, getAuth, signInWithCustomToken, signInWithEmailAndPassword, signOut } from 'firebase/auth';
+import { getFunctions, httpsCallable } from 'firebase/functions';
 import { connectFirestoreEmulator, getFirestore } from 'firebase/firestore';
 
 export const configured = Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID);
@@ -23,26 +24,19 @@ if (emulated) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true });
   connectFirestoreEmulator(db, '127.0.0.1', 8080);
 }
-// Mobile number + OTP (Firebase Phone Auth). Firebase checks the browser with an invisible
-// reCAPTCHA rendered into `containerId` (an element that stays on the page for the whole login).
-// VITE_OTP_TEST_MODE=1 (local .env.local only) skips that check; it then works ONLY for the test
-// numbers listed in Firebase console → Authentication → Phone, never for real numbers.
-export const otpTestMode = Boolean(auth && import.meta.env.VITE_OTP_TEST_MODE);
-if (otpTestMode) {
-  auth.settings.appVerificationDisabledForTesting = true;
-}
-let verifier = null;
-export async function sendOtp(phone, containerId) {
-  if (!verifier) {
-    verifier = new RecaptchaVerifier(auth, containerId, { size: 'invisible' });
-  }
-  try {
-    return await signInWithPhoneNumber(auth, `+91${phone}`, verifier);
-  } catch (e) {
-    verifier.clear();
-    verifier = null;
-    throw e;
-  }
+// Mobile number + OTP through our own Cloud Functions sendOtp / verifyOtp (yadusetu repo,
+// functions/index.js), which send the SMS with HanuOTP, the same provider as SplitPe (Firebase's own
+// phone SMS cost about ₹6 each). A correct OTP returns a custom token for the number's Firebase
+// account, so admin roles (admins/{uid}) stay the same. Returns an object with confirm(code).
+const functions = app ? getFunctions(app, 'asia-south1') : null;
+export async function sendOtp(phone) {
+  await httpsCallable(functions, 'sendOtp')({ phone });
+  return {
+    confirm: async code => {
+      const { data } = await httpsCallable(functions, 'verifyOtp')({ phone, code });
+      return signInWithCustomToken(auth, data.token);
+    },
+  };
 }
 export const logOut = () => signOut(auth);
 

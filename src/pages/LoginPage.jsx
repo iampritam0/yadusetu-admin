@@ -2,15 +2,11 @@ import { usePanelBrand } from '../services/brand';
 import { useState } from 'react';
 import { TEST_ACCOUNTS, sendOtp, signInAsTest } from '../services/firebase';
 
-// Plain-word messages for the Firebase errors people actually hit while signing in.
+// The OTP functions already answer in plain words (wrong OTP, expired, wait 42s…); these cover the rest.
 const MESSAGES = {
-  'auth/invalid-phone-number': 'Enter a valid 10-digit mobile number.',
-  'auth/too-many-requests': 'Too many tries. Please wait a few minutes and try again.',
-  'auth/invalid-verification-code': 'Wrong OTP. Check the code and try again.',
-  'auth/code-expired': 'This OTP has expired. Send a new one.',
-  'auth/operation-not-allowed': 'Mobile sign-in is not switched on in Firebase yet.',
-  'auth/billing-not-enabled': 'SMS needs the Firebase Blaze plan. Test numbers still work.',
-  'auth/quota-exceeded': 'Today\'s SMS limit is reached. Try again tomorrow.',
+  'functions/unavailable': 'Could not reach the server. Check your internet and try again.',
+  'functions/internal': 'Something went wrong on the server. Please try again.',
+  'auth/network-request-failed': 'Could not reach the server. Check your internet and try again.',
 };
 const message = e => MESSAGES[e.code] ?? e.message;
 
@@ -35,7 +31,7 @@ export default function LoginPage({ error }) {
   const requestOtp = event => {
     event.preventDefault();
     run(async () => {
-      setConfirmation(await sendOtp(phone, 'recaptcha'));
+      setConfirmation(await sendOtp(phone));
       setCode('');
     });
   };
@@ -105,7 +101,6 @@ export default function LoginPage({ error }) {
             </div>
           </div>
         ) : null}
-        <div id="recaptcha" />
         <p className="made">
           Made in India with <span className="heart">♥</span>
         </p>
