@@ -29,6 +29,7 @@ const PushPage = lazy(() => import('./pages/PushPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
 const MediaPage = lazy(() => import('./pages/MediaPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
+const MembersPage = lazy(() => import('./pages/MembersPage'));
 const PopulationPage = lazy(() => import('./pages/PopulationPage'));
 const GaushalaPage = lazy(() => import('./pages/GaushalaPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -74,6 +75,7 @@ export default function App() {
           <Route path="review" element={<ReviewPage />} />
           <Route path="media" element={<MediaPage />} />
           <Route path="users" element={<UsersPage />} />
+          <Route path="members" element={<MembersPage />} />
           <Route path="population" element={<PopulationPage />} />
           <Route path="gaushala" element={<GaushalaPage />} />
           <Route path="queue" element={<QueuePage />} />

@@ -53,12 +53,13 @@ export async function getAdmin(uid) {
 // Light counts for the menu badges (one aggregation read each).
 const countOf = async q => (await getCountFromServer(q)).data().count;
 export async function badgeCounts() {
-  const [reports, queue, review] = await Promise.all([
+  const [reports, queue, review, posts] = await Promise.all([
     countOf(query(collection(db, 'reports'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'reviewQueue'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'content'), where('status', '==', 'review'))),
+    countOf(query(collection(db, 'members'), where('postStatus', '==', 'pending'))).catch(() => 0),
   ]);
-  return { reports, queue, review };
+  return { reports, queue, review, posts };
 }
 
 export async function counts() {
@@ -68,8 +69,13 @@ export async function counts() {
     getDocs(query(collection(db, 'content'), where('status', '==', 'review'), limit(500))),
   ]);
   const removals = reports.docs.filter(d => d.data().mode === 'removal').length;
-  const [broadcast, gaushala] = await Promise.all([getDoc(doc(db, 'outbox', istDayKey())).catch(() => null), gaushalaDue().catch(() => null)]);
-  return { reports: reports.size, removals, queue: queue.size, review: review.size, broadcastUsed: Boolean(broadcast?.exists()), gaushalaDue: gaushala };
+  const [broadcast, gaushala, members, posts] = await Promise.all([
+    getDoc(doc(db, 'outbox', istDayKey())).catch(() => null),
+    gaushalaDue().catch(() => null),
+    countOf(collection(db, 'members')).catch(() => null),
+    countOf(query(collection(db, 'members'), where('postStatus', '==', 'pending'))).catch(() => null),
+  ]);
+  return { reports: reports.size, removals, queue: queue.size, review: review.size, broadcastUsed: Boolean(broadcast?.exists()), gaushalaDue: gaushala, members, pendingPosts: posts };
 }
 
 // ---------- Content (drafts → review → published) ----------
@@ -417,6 +423,31 @@ export async function setAccountStatus({ phone, key: givenKey, status, reason = 
   }, typeof reason === 'object' && reason ? reason.en ?? '' : '');
   return key;
 }
+// ---------- Vishwa Yadav Parishad members (filled in the app's Parishad tab) ----------
+// Someone joins as a member or applies for a post (role 'post'). The app only ever sends a post as
+// 'pending'; masters and super admins confirm or turn it down here. Labels match the app.
+export const POST_LEVELS = { village: 'Village', block: 'Block', district: 'District', state: 'State', national: 'National' };
+export const POSTS = {
+  president: 'President',
+  vicePresident: 'Vice President',
+  generalSecretary: 'General Secretary',
+  secretary: 'Secretary',
+  treasurer: 'Treasurer',
+  orgSecretary: 'Organisation Secretary',
+  mediaIncharge: 'Media In-charge',
+  youthPresident: 'Youth Wing President',
+  womenPresident: 'Women Wing President',
+};
+export const OCCUPATIONS = { student: 'Student', farmer: 'Farmer', job: 'Private job', business: 'Business', service: 'Govt. service', homemaker: 'Homemaker', other: 'Other' };
+export const postLabel = m => (m.role === 'post' && m.post ? `${POST_LEVELS[m.postLevel] ?? m.postLevel} ${POSTS[m.post] ?? m.post}` : null);
+export const listMembers = async () => rows(await getDocs(query(collection(db, 'members'), limit(5000))));
+export const decidePost = (member, postStatus) =>
+  audited(`member.post.${postStatus}`, `members/${member.id}`, (batch, auditId) =>
+    batch.update(doc(db, 'members', member.id), { postStatus, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), auditId }),
+    `${member.name ?? ''}: ${postLabel(member) ?? ''}`,
+  );
+export const removeMember = member => audited('member.remove', `members/${member.id}`, batch => batch.delete(doc(db, 'members', member.id)), member.name ?? '');
+
 export const deleteAccountEntry = key => audited('account.forget', `accountStatus/${key}`, batch => batch.delete(doc(db, 'accountStatus', key)));
 
 // ---------- Population figures (Phase 8): every figure has a type, year and source ----------

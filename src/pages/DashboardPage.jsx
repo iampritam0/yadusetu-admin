@@ -161,6 +161,7 @@ export default function DashboardPage() {
             <Kpi to="/review" icon="check" tone="saffron" value={data.c.review} label={t('Items in review')} />
             <Kpi to="/reports" icon="flag" tone={data.c.removals ? 'danger' : 'blue'} value={data.c.reports} label={t('Open reports')} hint={data.c.removals ? `${data.c.removals} removal requests` : null} />
             <Kpi to="/queue" icon="inbox" tone="blue" value={data.c.queue} label={t('Discovered, not yet handled')} />
+            <Kpi to="/members" icon="users" tone={data.c.pendingPosts ? 'saffron' : 'green'} value={data.c.members ?? '—'} label={t('Parishad members')} hint={data.c.pendingPosts ? `${data.c.pendingPosts} posts to confirm` : null} />
             <Kpi to="/gaushala" icon="cow" tone={data.c.gaushalaDue ? 'danger' : 'green'} value={data.c.gaushalaDue ?? '—'} label={t('Gaushalas due for re-verification')} />
             <Kpi to="/push" icon="bell" tone={data.c.broadcastUsed ? 'muted' : 'green'} value={data.c.broadcastUsed ? '0' : '1'} label={t('Broadcast left today')} />
           </div>
