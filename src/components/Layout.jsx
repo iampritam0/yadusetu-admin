@@ -41,6 +41,7 @@ export const NAV = [
   {
     group: 'What the app shows',
     items: [
+      { to: '/posts', label: 'Posts & Live', icon: 'send', min: 'master', hint: 'post photo video youtube live stream updates' },
       { to: '/home-screen', label: 'Home screen', icon: 'home', min: 'master', hint: 'banner poster hero poll thought' },
       { to: '/special-days', label: 'Special days', icon: 'calendar', min: 'master', hint: 'shaurya diwas festival' },
       { to: '/push', label: 'Send notification', icon: 'bell', min: 'master', hint: 'push broadcast' },

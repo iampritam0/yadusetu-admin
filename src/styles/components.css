@@ -375,3 +375,16 @@ h2.mt { margin-top: 20px; }
 .p-slides { display: flex; gap: 5px; overflow: hidden; }
 .p-slides i { flex: 0 0 46px; height: 26px; border-radius: 6px; background: var(--sand) center / cover no-repeat; }
 .p-slides i.p-slide-default { background: var(--navy); }
+
+/* Posts & Live page */
+.live-card.on { border-color: #f1c4bf; background: linear-gradient(180deg, var(--danger-tint), var(--surface) 60%); display: flex; flex-direction: column; gap: 12px; }
+.live-badge { background: var(--danger); color: var(--white); font-weight: 700; font-size: 12px; letter-spacing: 0.06em; padding: 4px 10px; border-radius: 999px; }
+.live-now { display: flex; gap: 14px; align-items: flex-start; }
+.live-now img { width: 168px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
+.live-thumb { width: 240px; max-width: 100%; aspect-ratio: 16 / 9; object-fit: cover; border-radius: var(--radius-sm); }
+.steps { margin: 0 0 4px; padding-left: 18px; display: flex; flex-direction: column; gap: 4px; }
+.post-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.post-photo { display: flex; flex-direction: column; gap: 4px; }
+.post-photo img { width: 120px; height: 120px; object-fit: cover; border-radius: var(--radius-sm); border: 1px solid var(--line); }
+.post-row-img { width: 64px; height: 48px; object-fit: cover; border-radius: 6px; flex: none; }
+@media (max-width: 640px) { .live-now { flex-direction: column; } .live-now img { width: 100%; } }

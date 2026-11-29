@@ -27,6 +27,7 @@ const AuditPage = lazy(() => import('./pages/AuditPage'));
 const HomeScreenPage = lazy(() => import('./pages/HomeScreenPage'));
 const SpecialDaysPage = lazy(() => import('./pages/SpecialDaysPage'));
 const PushPage = lazy(() => import('./pages/PushPage'));
+const PostsPage = lazy(() => import('./pages/PostsPage'));
 const ReviewPage = lazy(() => import('./pages/ReviewPage'));
 const MediaPage = lazy(() => import('./pages/MediaPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="home-screen" element={<HomeScreenPage />} />
           <Route path="special-days" element={<SpecialDaysPage />} />
           <Route path="push" element={<PushPage />} />
+          <Route path="posts" element={<PostsPage />} />
           <Route path="config" element={<AppConfigPage />} />
           <Route path="branding" element={<BrandingPage />} />
           <Route path="texts" element={<TextsPage />} />

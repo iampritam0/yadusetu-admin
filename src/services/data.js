@@ -628,3 +628,86 @@ export async function hideItem(id, module, note) {
     batch.set(doc(db, 'content', id), { module, status: 'removed', title: before?.title ?? id, json: JSON.stringify({ id, module, type: 'hidden' }), previousJson, authorUid: before?.authorUid ?? auth.currentUser.uid, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId }),
   note);
 }
+
+// ---------- Posts and Live (app: Updates tab → Posts) ----------
+// updates/posts = { items: [post], extras: { live }, updatedAt }. The app reads it like any module
+// ('posts'), so open apps pick up a change through updates/_index within a few minutes, and at
+// once when the app is opened or the Updates tab is pulled down.
+//   post  { id, module: 'posts', type: 'post', text: { en, hi }, images: [https], youtubeId, date }
+//   live  { youtubeId, title: { en, hi }, startedAt } while a live stream is on, else null
+// Videos and live streams stay on YouTube (free to watch for any number of people); only photos
+// are stored in Firebase Storage, shrunk first (uploadHomeImage).
+export const MAX_POSTS = 60;
+
+// The 11-character video id from any YouTube address (watch, youtu.be, live, shorts, embed).
+export function youtubeId(text) {
+  const value = String(text ?? '').trim();
+  if (/^[\w-]{11}$/.test(value)) return value;
+  const match = value.match(/(?:youtube\.com\/(?:watch\?(?:.*&)?v=|live\/|shorts\/|embed\/)|youtu\.be\/)([\w-]{11})/);
+  return match ? match[1] : null;
+}
+
+export async function getPostsDoc() {
+  const snap = await getDoc(doc(db, 'updates', 'posts'));
+  const value = snap.exists() ? JSON.parse(snap.data().json) : {};
+  return { items: value.items ?? [], live: value.extras?.live ?? null, updatedAt: value.updatedAt ?? null };
+}
+
+async function writePosts({ items, live }, action, note, inboxEntry) {
+  const updatedAt = new Date().toISOString();
+  const json = JSON.stringify({ items: items.slice(0, MAX_POSTS), extras: { live: live ?? null }, updatedAt });
+  if (json.length > PART) throw new Error('Too many posts with long text. Remove a few old posts first.');
+  let inbox = null;
+  if (inboxEntry) {
+    const snap = await getDoc(doc(db, 'updates', 'notifications'));
+    const old = snap.exists() ? JSON.parse(snap.data().json).items ?? [] : [];
+    inbox = [{ ...inboxEntry, sentAt: updatedAt }, ...old.filter(n => n.id !== inboxEntry.id)].slice(0, INBOX_SIZE);
+  }
+  await audited(action, 'updates/posts', (batch, auditId) => {
+    batch.set(doc(db, 'updates', 'posts'), { json, auditId });
+    const index = { posts: updatedAt, auditId };
+    if (inbox) {
+      batch.set(doc(db, 'updates', 'notifications'), { json: JSON.stringify({ items: inbox, updatedAt }), auditId });
+      index._notifications = updatedAt;
+    }
+    batch.set(doc(db, 'updates', '_index'), index, { merge: true });
+  }, note);
+}
+
+// Adds a new post at the top, or replaces the one with the same id.
+export async function savePost(post) {
+  const latest = await getPostsDoc();
+  const exists = latest.items.some(p => p.id === post.id);
+  const items = exists ? latest.items.map(p => (p.id === post.id ? post : p)) : [post, ...latest.items];
+  await writePosts({ items, live: latest.live }, exists ? 'post.update' : 'post.publish', post.text?.en?.slice(0, 80) ?? '');
+}
+
+export async function removePost(id) {
+  const latest = await getPostsDoc();
+  await writePosts({ items: latest.items.filter(p => p.id !== id), live: latest.live }, 'post.remove', id);
+}
+
+// Going live puts a red LIVE banner in the app and a line in its notification inbox (no daily limit).
+export async function startLive({ youtubeId: id, title }) {
+  const latest = await getPostsDoc();
+  const live = { youtubeId: id, title, startedAt: new Date().toISOString() };
+  const entry = {
+    id: `live-${id}`,
+    topic: 'live',
+    title: { en: `🔴 Live now: ${title.en}`, hi: `🔴 अभी लाइव: ${title.hi}` },
+    body: { en: 'Tap to watch in the YaduSetu app.', hi: 'YaduSetu ऐप में देखने के लिए टैप करें।' },
+    link: { tab: 'posts' },
+  };
+  await writePosts({ items: latest.items, live }, 'live.start', title.en, entry);
+  return live;
+}
+
+// Ending removes the banner; `keepAsPost` adds the recording to Posts.
+export async function endLive({ keepAsPost }) {
+  const latest = await getPostsDoc();
+  const live = latest.live;
+  const items = keepAsPost && live
+    ? [{ id: `p${Date.now().toString(36)}`, module: 'posts', type: 'post', text: live.title, images: [], youtubeId: live.youtubeId, wasLive: true, date: new Date().toISOString() }, ...latest.items]
+    : latest.items;
+  await writePosts({ items, live: null }, 'live.end', live?.title?.en ?? '');
+}
