@@ -24,6 +24,8 @@ function verificationChecks(form) {
     ['Phone numbers look right (or empty)', [c.phone, c.whatsapp].every(n => !n || PHONE.test(n))],
     ['Website starts with https:// (or empty)', !c.website || /^https:\/\/\S+$/.test(c.website)],
     ['Contacts only after the phone was checked', !(c.phone || c.whatsapp) || Boolean(v.phone)],
+    ['Photos only with the gaushala\'s permission (or none)', !(form.photos ?? []).length || Boolean(v.photos)],
+    ['Every photo has a caption', (form.photos ?? []).every(ph => ph.caption?.trim())],
   ];
 }
 
@@ -89,6 +91,12 @@ export function toAppItem(form) {
       verification: { on: v.on, at: { en: fmt(v.on, 'en-IN'), hi: fmt(v.on, 'hi-IN') }, registration: Boolean(v.registration), phone: Boolean(v.phone), address: Boolean(v.address), photos: Boolean(v.photos) },
       contacts: { phone: clean(form.contacts?.phone), whatsapp: clean(form.contacts?.whatsapp), website: form.contacts?.website || null },
     };
+    // Photos the gaushala allowed: the first is the top picture, all of them are in the gallery.
+    const credit = `Photo: ${form.title?.en ?? 'the gaushala'}, with permission`;
+    const creditHi = `फ़ोटो: ${form.title?.hi || form.title?.en || 'गौशाला'}, अनुमति से`;
+    const photos = v.photos ? (form.photos ?? []).filter(ph => ph.uri) : [];
+    item.photos = photos.map(ph => ({ uri: ph.uri, caption: { en: ph.caption.trim(), hi: ph.caption.trim() }, credit: { en: credit, hi: creditHi } }));
+    item.image = photos.length ? { uri: photos[0].uri, credit, licence: 'With permission', page: photos[0].uri } : null;
     return { item, sources: [] };
   }
   const sources = (form.sources ?? [])

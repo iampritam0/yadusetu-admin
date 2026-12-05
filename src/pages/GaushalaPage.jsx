@@ -2,10 +2,10 @@
 // what was checked and when, adds contacts, and is due again after 12 months. It goes through the
 // review queue (four-eyes rule) and then only the verification and contacts change in the app.
 import { Tr } from '../i18n';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useSession } from '../App';
-import { can, getCatalog, getContent, listContent, saveContent, verificationState } from '../services/data';
+import { can, getCatalog, getContent, listContent, saveContent, uploadHomeImage, verificationState } from '../services/data';
 import { checklist, toAppItem } from '../services/appItem';
 import { Loadable, useLoad } from '../components/ui';
 
@@ -17,6 +17,7 @@ const CHECKS = [
 ];
 const STATE_LABEL = { due: 'Re-check due', soon: 'Due within 30 days', ok: 'Verified', never: 'Not verified' };
 const PAGE = 50;
+const MAX_PHOTOS = 6;
 
 async function loadGaushalas() {
   const [catalog, overrides] = await Promise.all([getCatalog('gaushala'), listContent({ module: 'gaushala' })]);
@@ -38,9 +39,56 @@ function VerifyForm({ row, onDone }) {
     title: row.title,
     verification: { on: new Date().toISOString().slice(0, 10), registration: false, phone: false, address: false, photos: false },
     contacts: { phone: '', whatsapp: '', website: '' },
+    photos: [],
     note: '',
   });
   const [message, setMessage] = useState(null);
+  const [uploading, setUploading] = useState(false);
+
+  // A re-check starts from the last verification's contacts and photos, so nothing is lost by
+  // re-verifying; the date and the checks are done again.
+  useEffect(() => {
+    let live = true;
+    getContent(row.id)
+      .then(existing => {
+        if (!live || !existing) return;
+        const saved = JSON.parse(existing.json);
+        const last = saved?.raw ? null : saved;
+        const item = saved?.raw ? saved.item : null;
+        const contacts = last?.contacts ?? item?.contacts;
+        const photos = last?.photos ?? (item?.photos ?? []).filter(ph => ph.uri).map(ph => ({ uri: ph.uri, caption: ph.caption?.en ?? '' }));
+        setForm(f => ({
+          ...f,
+          contacts: { phone: contacts?.phone ?? '', whatsapp: contacts?.whatsapp ?? '', website: contacts?.website ?? '' },
+          photos: photos ?? [],
+        }));
+      })
+      .catch(() => {});
+    return () => {
+      live = false;
+    };
+  }, [row.id]);
+
+  const addPhotos = async files => {
+    const room = MAX_PHOTOS - form.photos.length;
+    const chosen = [...files].slice(0, room);
+    if (!chosen.length) return;
+    setUploading(true);
+    setMessage(null);
+    try {
+      for (const file of chosen) {
+        const uri = await uploadHomeImage(file, 'gaushala');
+        setForm(f => ({ ...f, photos: [...f.photos, { uri, caption: '' }] }));
+      }
+    } catch (e) {
+      setMessage(`Photo not uploaded: ${e.message}`);
+    } finally {
+      setUploading(false);
+    }
+  };
+  const setPhoto = (i, patch) => setForm(f => ({ ...f, photos: f.photos.map((ph, j) => (j === i ? { ...ph, ...patch } : ph)) }));
+  const movePhoto = i => setForm(f => ({ ...f, photos: [f.photos[i], ...f.photos.filter((_, j) => j !== i)] }));
+  const removePhoto = i => setForm(f => ({ ...f, photos: f.photos.filter((_, j) => j !== i) }));
   const checks = checklist(form);
   const ready = checks.every(([, ok]) => ok);
   const setV = (k, v) => setForm(f => ({ ...f, verification: { ...f.verification, [k]: v } }));
@@ -91,6 +139,31 @@ function VerifyForm({ row, onDone }) {
           <input value={form.contacts.website} placeholder="https://…" onChange={e => setC('website', e.target.value.trim())} />
         </div>
         <div className="field">
+          <label>
+            Photos ({form.photos.length}/{MAX_PHOTOS}) {form.verification.photos ? '' : '— tick "Photos allowed by the gaushala" first'}
+          </label>
+          {form.photos.map((ph, i) => (
+            <div key={ph.uri} className="row" style={{ alignItems: 'center', gap: 8, marginBottom: 6 }}>
+              <img src={ph.uri} alt="" style={{ width: 64, height: 48, objectFit: 'cover', borderRadius: 6 }} />
+              <input value={ph.caption} placeholder="Caption, e.g. Cows at the main shed" onChange={e => setPhoto(i, { caption: e.target.value })} style={{ flex: 1 }} />
+              {i > 0 ? (
+                <button type="button" className="btn small ghost" onClick={() => movePhoto(i)} title="Use as the top picture">
+                  Make first
+                </button>
+              ) : (
+                <span className="muted small">Top picture</span>
+              )}
+              <button type="button" className="btn small ghost" onClick={() => removePhoto(i)}>
+                Remove
+              </button>
+            </div>
+          ))}
+          {form.verification.photos && form.photos.length < MAX_PHOTOS ? (
+            <input type="file" accept="image/*" multiple disabled={uploading} onChange={e => addPhotos(e.target.files).then(() => (e.target.value = ''))} />
+          ) : null}
+          {uploading ? <p className="muted small">Uploading…</p> : null}
+        </div>
+        <div className="field">
           <label>Note for the reviewer (who you spoke to, document seen)</label>
           <textarea rows={3} value={form.note} onChange={e => setForm(f => ({ ...f, note: e.target.value }))} />
         </div>
@@ -104,7 +177,7 @@ function VerifyForm({ row, onDone }) {
         ))}
       </ul>
       <div className="row">
-        <button className="btn primary" disabled={!ready} onClick={send}>
+        <button className="btn primary" disabled={!ready || uploading} onClick={send}>
           Send to review
         </button>
         <button className="btn ghost" onClick={() => onDone(null)}>

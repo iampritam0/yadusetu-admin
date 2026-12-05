@@ -196,8 +196,9 @@ export const saveAppConfig = config => audited('config.update', 'config/app', (b
 // Home screen extras (banner, festival hero, featured item, thought of the day); reviewers may edit.
 // Home carousel picture: shrunk in the browser to at most 1600 px wide JPEG (~200–400 KB) and
 // stored at home/{id}.jpg (public read; only admins who can publish may write, storage.rules).
-// Returns the https address the app loads.
-export async function uploadHomeImage(file) {
+// Returns the https address the app loads. Gaushala photos use the same steps in gaushala/ (any admin
+// may upload; they reach the app only after review).
+export async function uploadHomeImage(file, folder = 'home') {
   if (!file?.type?.startsWith('image/')) throw new Error('Choose an image file (JPG, PNG or WebP).');
   const bitmap = await createImageBitmap(file);
   const scale = Math.min(1, 1600 / bitmap.width);
@@ -209,7 +210,7 @@ export async function uploadHomeImage(file) {
   const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 0.82));
   if (!blob) throw new Error('Could not read this image.');
   if (blob.size > 1.5 * 1024 * 1024) throw new Error('The image is still too large after shrinking. Try a smaller one.');
-  const path = `home/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
+  const path = `${folder}/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.jpg`;
   const target = storageRef(storage, path);
   await uploadBytes(target, blob, { contentType: 'image/jpeg', cacheControl: 'public, max-age=31536000' });
   return getDownloadURL(target);
