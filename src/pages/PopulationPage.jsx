@@ -120,7 +120,7 @@ export default function PopulationPage() {
     if (!await ask('Count users who shared their region and update the "app users" figures?')) return;
     setBusy(true);
     try {
-      const counted = await recalculateAppUsers();
+      const counted = await recalculateAppUsers(regions);
       setFlash(`Recalculated ${counted.length} regions (${counted.filter(c => c.belowThreshold).length} under ${APP_USER_THRESHOLD}, shown as "fewer than ${APP_USER_THRESHOLD}"). Publish population to send it.`);
       figures.reload();
     } catch (e) {
@@ -155,7 +155,7 @@ export default function PopulationPage() {
             </button>
           ) : null}
           {can.edit(admin.role) ? (
-            <button className="btn" disabled={busy} onClick={recalc}>
+            <button className="btn" disabled={busy || !catalog.data} onClick={recalc}>
               Recalculate app users
             </button>
           ) : null}

@@ -566,14 +566,30 @@ async function populationExtras() {
 }
 
 // Counts users who chose to share their region and stores one "app users" figure per region.
-// Counts under the threshold are stored as 0 so a small district never shows how many people use the app.
-export function countByRegion(users, threshold = APP_USER_THRESHOLD) {
+// Someone who chose a district also counts for its state and country (regions' parentId chain;
+// "world" is left out). Counts under the threshold are stored as 0 so a small district never shows
+// how many people use the app.
+export function countByRegion(users, regions = [], threshold = APP_USER_THRESHOLD) {
+  const parent = new Map(regions.map(r => [r.id, r.parentId]));
   const counts = {};
-  for (const user of users) if (user.region) counts[user.region] = (counts[user.region] ?? 0) + 1;
+  for (const user of users) {
+    const seen = new Set();
+    for (let id = user.region; id && id !== 'world' && !seen.has(id); id = parent.get(id)) {
+      seen.add(id);
+      counts[id] = (counts[id] ?? 0) + 1;
+    }
+  }
   return Object.entries(counts).map(([regionId, count]) => ({ regionId, count: count >= threshold ? count : 0, belowThreshold: count < threshold }));
 }
-export async function recalculateAppUsers() {
-  const counted = countByRegion(await listUsers());
+// Regions counted before but with nobody now (people turned sharing off) go back to "fewer than".
+export function staleAppFigures(figures, counted) {
+  const now = new Set(counted.map(c => c.regionId));
+  return figures.filter(f => f.type === 'appUsers' && f.status === 'published' && !now.has(f.regionId)).map(f => ({ regionId: f.regionId, count: 0, belowThreshold: true }));
+}
+export async function recalculateAppUsers(regions = []) {
+  const [users, figures] = await Promise.all([listUsers(), listFigures()]);
+  const fresh = countByRegion(users, regions);
+  const counted = [...fresh, ...staleAppFigures(figures, fresh)];
   const year = String(new Date().getFullYear());
   const asOf = new Date().toISOString().slice(0, 10);
   for (const { regionId, count } of counted) {
