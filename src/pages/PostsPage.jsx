@@ -10,7 +10,7 @@ import { ask, Notice } from '../components/feedback';
 
 const MAX_PHOTOS = 5;
 const TEXT_LIMIT = 1500;
-const blankPost = () => ({ id: null, text: { en: '', hi: '' }, images: [], video: '' });
+const blankPost = () => ({ id: null, text: { en: '', hi: '' }, images: [], video: '', sourceName: '', sourceUrl: '' });
 const thumb = id => `https://i.ytimg.com/vi/${id}/hqdefault.jpg`;
 
 export function postProblems(post) {
@@ -20,6 +20,10 @@ export function postProblems(post) {
   if (post.text.en.length > TEXT_LIMIT || post.text.hi.length > TEXT_LIMIT) problems.push(`Text is longer than ${TEXT_LIMIT} characters`);
   if (post.video.trim() && !youtubeId(post.video)) problems.push('Video must be a YouTube link');
   if (post.video.trim() && post.images.length) problems.push('Choose photos or a video, not both');
+  const name = (post.sourceName ?? '').trim();
+  const url = (post.sourceUrl ?? '').trim();
+  if (name && !/^https:\/\/\S+$/.test(url)) problems.push('Original post link must start with https://');
+  if (url && !name) problems.push('Write whose post this is (organisation name)');
   return problems;
 }
 
@@ -176,6 +180,7 @@ export default function PostsPage() {
         text: { en: post.text.en.trim(), hi: post.text.hi.trim() },
         images: post.images,
         ...(videoId ? { youtubeId: videoId } : {}),
+        ...(post.sourceName.trim() ? { source: { name: post.sourceName.trim(), url: post.sourceUrl.trim() } } : {}),
         date: old?.date ?? new Date().toISOString(),
       });
       setMessage(post.id ? 'Post updated in the app.' : 'Posted. Open apps show it within 5 minutes.');
@@ -188,7 +193,7 @@ export default function PostsPage() {
     }
   };
   const edit = p => {
-    setPost({ id: p.id, text: { en: p.text?.en ?? '', hi: p.text?.hi ?? '' }, images: p.images ?? [], video: p.youtubeId ? `https://youtu.be/${p.youtubeId}` : '' });
+    setPost({ id: p.id, text: { en: p.text?.en ?? '', hi: p.text?.hi ?? '' }, images: p.images ?? [], video: p.youtubeId ? `https://youtu.be/${p.youtubeId}` : '', sourceName: p.source?.name ?? '', sourceUrl: p.source?.url ?? '' });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
   const remove = async p => {
@@ -218,6 +223,17 @@ export default function PostsPage() {
             <span className="muted small">Upload the video to YouTube (it can be Unlisted) and paste its link. It plays inside the app.</span>
           </div>
           {videoId ? <img className="live-thumb" src={thumb(videoId)} alt="" /> : null}
+          <div className="grid2">
+            <div className="field">
+              <label>Shared from (optional)</label>
+              <input value={post.sourceName} placeholder="e.g. Krishnavanshi Mahasabha" onChange={e => set('sourceName', e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Original post link</label>
+              <input value={post.sourceUrl} placeholder="https://www.facebook.com/…" onChange={e => set('sourceUrl', e.target.value.trim())} />
+            </div>
+          </div>
+          <span className="muted small">For a post taken from another organisation's Facebook or Instagram page. Share their photos only with their permission; the app names them and links to the original.</span>
         </fieldset>
         <div className="editor-rail">
           {problems.length ? <ul className="checks">{problems.map(p => <li key={p} className="no">✗ {p}</li>)}</ul> : null}
@@ -251,6 +267,7 @@ export default function PostsPage() {
                       <div>
                         <b>{p.text?.en || p.text?.hi || (p.youtubeId ? 'Video' : 'Photos')}</b>
                         <div className="muted small">
+                          {p.source?.name ? `From ${p.source.name} · ` : ''}
                           {p.wasLive ? 'Live recording · ' : p.youtubeId ? 'Video · ' : ''}
                           {p.images?.length ? `${p.images.length} photo${p.images.length > 1 ? 's' : ''}` : ''}
                         </div>
