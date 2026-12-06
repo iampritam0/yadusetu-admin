@@ -561,9 +561,10 @@ export const saveFigure = (figure, status = 'published') =>
 
 // What publishModule('population') adds on top of the app's bundled figures and regions.
 async function populationExtras() {
-  const figures = await listFigures();
+  const [figures, villages] = await Promise.all([listFigures(), listVillages()]);
   const parse = f => JSON.parse(f.json);
   return {
+    villages: villages.filter(v => v.status === 'published').map(appVillage),
     figures: figures.filter(f => f.status === 'published').map(parse),
     removedFigureIds: figures.filter(f => f.status === 'removed').map(f => f.id),
     regions: figures.filter(f => f.status === 'published').map(parse).map(f => f.newRegion).filter(Boolean),
@@ -731,4 +732,68 @@ export async function endLive({ keepAsPost }) {
     ? [{ id: `p${Date.now().toString(36)}`, module: 'posts', type: 'post', text: live.title, images: [], youtubeId: live.youtubeId, wasLive: true, date: new Date().toISOString() }, ...latest.items]
     : latest.items;
   await writePosts({ items, live: null }, 'live.end', live?.title?.en ?? '');
+}
+
+// ---------- Yadav villages (villages/{id}) ----------
+// Villages where Yadav families live, with state, district, tehsil and the Yadav share as the
+// source gives it (owner's request, 6 Dec 2026). Handlers add and edit; publishing the population
+// module sends the published ones to phones (extras.villages). The id comes from state, district
+// and village, so importing the same village again updates it instead of adding a copy.
+export const slugPart = text => String(text ?? '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+export const villageId = v => `vil-${slugPart(v.state)}-${slugPart(v.district)}-${slugPart(v.tehsil)}-${slugPart(v.name?.en)}`.replace(/-+/g, '-').slice(0, 140);
+export const appVillage = v => ({ id: v.id, name: { en: v.name?.en ?? '', hi: v.name?.hi ?? '' }, state: v.state, district: v.district, tehsil: v.tehsil ?? '', share: v.share ?? null, source: v.source ?? '' });
+
+export function villageProblems(v, states = []) {
+  const p = [];
+  if (!v.name?.en?.trim()) p.push('Village name in English');
+  if (!v.state?.trim()) p.push('State');
+  else if (states.length && !states.includes(v.state)) p.push(`State "${v.state}" is not in the list`);
+  if (!v.district?.trim()) p.push('District');
+  if (v.share !== null && v.share !== undefined && v.share !== '' && !(Number(v.share) > 0 && Number(v.share) <= 100)) p.push('Yadav share must be 1 to 100 (or empty when not known)');
+  if (!v.source?.trim()) p.push('Source (who or which record gave the share)');
+  return p;
+}
+
+export const listVillages = async () => rows(await getDocs(collection(db, 'villages')));
+
+// Saves one or many villages; a batch holds at most 400 of them plus its audit entry.
+export async function saveVillages(list, note = '') {
+  for (let i = 0; i < list.length; i += 400) {
+    const part = list.slice(i, i + 400);
+    await audited(part.length === 1 ? 'village.save' : 'village.import', part.length === 1 ? `villages/${part[0].id}` : `villages (${part.length})`, (batch, auditId) => {
+      part.forEach(v => {
+        const share = v.share === '' || v.share === null || v.share === undefined ? null : Math.round(Number(v.share));
+        batch.set(doc(db, 'villages', v.id), { ...appVillage({ ...v, share }), note: v.note ?? '', status: v.status ?? 'published', updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId });
+      });
+    }, note);
+  }
+}
+export const setVillageStatus = (id, status) => audited(`village.${status}`, `villages/${id}`, (batch, auditId) => batch.update(doc(db, 'villages', id), { status, auditId }));
+export const removeVillage = id => audited('village.remove', `villages/${id}`, batch => batch.delete(doc(db, 'villages', id)));
+
+// CSV with a header row; quoted cells may hold commas, quotes ("") and line breaks.
+export function parseCsv(text) {
+  const out = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const src = text.replace(/^\uFEFF/, '');
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === ',') { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i += 1;
+      row.push(cell); cell = '';
+      if (row.some(c => c.trim())) out.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some(c => c.trim())) out.push(row);
+  return out;
 }

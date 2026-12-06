@@ -28,6 +28,7 @@ export const NAV = [
       { to: '/media', label: 'Photos', icon: 'image', hint: 'media library images' },
       { to: '/gaushala', label: 'Gaushala checks', icon: 'cow', hint: 'verification' },
       { to: '/population', label: 'Population figures', icon: 'chart' },
+      { to: '/villages', label: 'Yadav villages', icon: 'home', hint: 'gaon village tehsil district yadav percentage csv import' },
     ],
   },
   {
