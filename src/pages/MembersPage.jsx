@@ -22,6 +22,7 @@ const STATUS = { pending: 'review', approved: 'published', rejected: 'removed', 
 const STATUS_TEXT = { pending: 'to confirm', approved: 'confirmed', rejected: 'turned down', offered: 'offer sent' };
 const FILTERS = [
   { key: 'all', label: 'All' },
+  { key: 'recent', label: 'Joined in 30 days' },
   { key: 'pending', label: 'Posts to confirm' },
   { key: 'offered', label: 'Offers waiting' },
   { key: 'bearers', label: 'Office bearers' },
@@ -364,7 +365,7 @@ function MembersView({ members, slots, onChange }) {
   const photoChanges = sorted.filter(m => m.photoChange === 'pending');
   const bearers = sorted.filter(m => m.role === 'post' && m.postStatus === 'approved');
   const states = useMemo(() => [...new Set(sorted.map(m => m.state).filter(Boolean))].sort(), [sorted]);
-  const thisMonth = sorted.filter(m => Date.now() - millis(m.joinedAt) < 30 * 86_400_000).length;
+  const recent = sorted.filter(m => Date.now() - millis(m.joinedAt) < 30 * 86_400_000);
 
   // One tab per kind of request, each with its count, so a card, a photo change and a post never
   // mix up (owner's request, 6 Dec 2026). Opens on the first tab with something waiting; ?tab= keeps
@@ -385,8 +386,33 @@ function MembersView({ members, slots, onChange }) {
     return next;
   }, { replace: true });
 
+  // Each tile opens the tab with its own data (owner's request, 6 Dec 2026), then scrolls to it.
+  const openTile = (key, show = 'all', focus = null) => {
+    pickTab(key);
+    if (key === 'all') {
+      setFilter(show);
+      setState('');
+      setQ('');
+    }
+    // After the tab has rendered, so the state list exists when it gets focus.
+    setTimeout(() => {
+      document.getElementById('member-tabs')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      if (focus) document.getElementById(focus)?.focus({ preventScroll: true });
+    }, 60);
+  };
+  const tiles = [
+    { n: sorted.length.toLocaleString('en-IN'), label: 'Members', go: () => openTile('all') },
+    { n: recent.length, label: 'Joined in the last 30 days', go: () => openTile('all', 'recent') },
+    { n: cardsToReview.length, label: 'New cards to review', go: () => openTile('cards') },
+    { n: photoChanges.length, label: 'Photo changes to review', go: () => openTile('photos') },
+    { n: pending.length, label: 'Posts to confirm', go: () => openTile('posts') },
+    { n: bearers.length, label: 'Office bearers', go: () => openTile('all', 'bearers') },
+    { n: states.length, label: 'States', go: () => openTile('all', 'all', 'member-state') },
+  ];
+
   const needle = q.trim().toLowerCase();
   const shown = sorted.filter(m => {
+    if (filter === 'recent' && !recent.includes(m)) return false;
     if (filter === 'pending' && !pending.includes(m)) return false;
     if (filter === 'offered' && !offered.includes(m)) return false;
     if (filter === 'bearers' && !bearers.includes(m)) return false;
@@ -419,37 +445,15 @@ function MembersView({ members, slots, onChange }) {
   return (
     <>
       <div className="tiles">
-        <div className="tile">
-          <b>{sorted.length.toLocaleString('en-IN')}</b>
-          <span>Members</span>
-        </div>
-        <div className="tile">
-          <b>{thisMonth}</b>
-          <span>Joined in the last 30 days</span>
-        </div>
-        <div className="tile">
-          <b>{cardsToReview.length}</b>
-          <span>New cards to review</span>
-        </div>
-        <div className="tile">
-          <b>{photoChanges.length}</b>
-          <span>Photo changes to review</span>
-        </div>
-        <div className="tile">
-          <b>{pending.length}</b>
-          <span>Posts to confirm</span>
-        </div>
-        <div className="tile">
-          <b>{bearers.length}</b>
-          <span>Office bearers</span>
-        </div>
-        <div className="tile">
-          <b>{states.length}</b>
-          <span>States</span>
-        </div>
+        {tiles.map(t => (
+          <button key={t.label} type="button" className="tile" onClick={t.go}>
+            <b>{t.n}</b>
+            <span>{t.label}</span>
+          </button>
+        ))}
       </div>
 
-      <div className="tabs wrap" role="tablist">
+      <div className="tabs wrap" role="tablist" id="member-tabs">
         {tabs.map(t => (
           <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'tab on' : 'tab'} onClick={() => pickTab(t.key)}>
             {t.label}
@@ -502,7 +506,7 @@ function MembersView({ members, slots, onChange }) {
         <h2>All members</h2>
         <div className="filters">
           <input placeholder="Search name, member no., district, post or last 4 digits" value={q} onChange={e => setQ(e.target.value)} />
-          <select value={state} onChange={e => setState(e.target.value)}>
+          <select id="member-state" value={state} onChange={e => setState(e.target.value)}>
             <option value="">All states</option>
             {states.map(s => (
               <option key={s} value={s}>

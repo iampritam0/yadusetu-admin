@@ -16,7 +16,8 @@
 
 .tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 14px; margin: 4px 0 20px; }
 .tile { background: var(--surface); border: 1px solid var(--line); box-shadow: var(--shadow); border-radius: var(--radius); padding: 16px 18px; text-decoration: none; color: var(--navy); display: flex; flex-direction: column; gap: 4px; transition: border-color 0.12s, box-shadow 0.12s, transform 0.12s; }
-a.tile:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); transform: translateY(-1px); text-decoration: none; }
+button.tile { font: inherit; text-align: left; cursor: pointer; }
+a.tile:hover, button.tile:hover { border-color: var(--line-strong); box-shadow: var(--shadow-md); transform: translateY(-1px); text-decoration: none; }
 .tile b { font-size: 26px; font-weight: 700; letter-spacing: -0.5px; }
 .tile span { color: var(--muted); font-size: 13px; }
 .tile.alert b { color: var(--danger); }
