@@ -63,13 +63,17 @@ export async function getAdmin(uid) {
 // Light counts for the menu badges (one aggregation read each).
 const countOf = async q => (await getCountFromServer(q)).data().count;
 export async function badgeCounts() {
-  const [reports, queue, review, posts] = await Promise.all([
+  const members = field => countOf(query(collection(db, 'members'), where(field, '==', 'pending'))).catch(() => 0);
+  const [reports, queue, review, cards, photos, posts] = await Promise.all([
     countOf(query(collection(db, 'reports'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'reviewQueue'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'content'), where('status', '==', 'review'))),
-    countOf(query(collection(db, 'members'), where('postStatus', '==', 'pending'))).catch(() => 0),
+    members('cardStatus'),
+    members('photoChange'),
+    members('postStatus'),
   ]);
-  return { reports, queue, review, posts };
+  // The Parishad menu item counts everything waiting there: new cards, photo changes and posts.
+  return { reports, queue, review, parishad: cards + photos + posts };
 }
 
 export async function counts() {

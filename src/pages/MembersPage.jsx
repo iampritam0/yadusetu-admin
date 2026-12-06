@@ -10,6 +10,7 @@
 // the full mobile number; handlers see the last 4 digits only.
 import { Tr } from '../i18n';
 import { useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { useSession } from '../App';
 import { OCCUPATIONS, POSTS, POST_LEVELS, approvePost, can, listMembers, listPosts, offerPost, postArea, postLabel, postSlotId, rejectPost, removeFromPost, removeMember, withdrawOffer } from '../services/data';
 import { Loadable, useLoad, when } from '../components/ui';
@@ -365,6 +366,25 @@ function MembersView({ members, slots, onChange }) {
   const states = useMemo(() => [...new Set(sorted.map(m => m.state).filter(Boolean))].sort(), [sorted]);
   const thisMonth = sorted.filter(m => Date.now() - millis(m.joinedAt) < 30 * 86_400_000).length;
 
+  // One tab per kind of request, each with its count, so a card, a photo change and a post never
+  // mix up (owner's request, 6 Dec 2026). Opens on the first tab with something waiting; ?tab= keeps
+  // the choice in the address.
+  const tabs = [
+    { key: 'cards', label: 'New cards', count: cardsToReview.length },
+    { key: 'photos', label: 'Photo changes', count: photoChanges.length },
+    { key: 'posts', label: 'Posts to confirm', count: pending.length },
+    { key: 'offers', label: 'Offers waiting', count: offered.length },
+    { key: 'all', label: 'All members', count: null },
+  ];
+  const [params, setParams] = useSearchParams();
+  const firstWaiting = tabs.find(t => t.count)?.key ?? 'all';
+  const tab = tabs.some(t => t.key === params.get('tab')) ? params.get('tab') : firstWaiting;
+  const pickTab = key => setParams(p => {
+    const next = new URLSearchParams(p);
+    next.set('tab', key);
+    return next;
+  }, { replace: true });
+
   const needle = q.trim().toLowerCase();
   const shown = sorted.filter(m => {
     if (filter === 'pending' && !pending.includes(m)) return false;
@@ -409,7 +429,11 @@ function MembersView({ members, slots, onChange }) {
         </div>
         <div className="tile">
           <b>{cardsToReview.length}</b>
-          <span>Cards to review</span>
+          <span>New cards to review</span>
+        </div>
+        <div className="tile">
+          <b>{photoChanges.length}</b>
+          <span>Photo changes to review</span>
         </div>
         <div className="tile">
           <b>{pending.length}</b>
@@ -425,30 +449,45 @@ function MembersView({ members, slots, onChange }) {
         </div>
       </div>
 
+      <div className="tabs wrap" role="tablist">
+        {tabs.map(t => (
+          <button key={t.key} role="tab" aria-selected={tab === t.key} className={tab === t.key ? 'tab on' : 'tab'} onClick={() => pickTab(t.key)}>
+            {t.label}
+            {t.count ? <span className="member-count">{t.count}</span> : t.count === 0 ? <span className="muted"> · 0</span> : null}
+          </button>
+        ))}
+      </div>
+
+      {tab === 'cards' ? (
       <div className="card">
         <h2>
-          Cards to review {cardsToReview.length ? <span className="member-count">{cardsToReview.length}</span> : null}
+          New cards to review {cardsToReview.length ? <span className="member-count">{cardsToReview.length}</span> : null}
         </h2>
         <p className="muted small">Check that the name, date of birth and last 4 digits match the Aadhaar, and that the photo is a real, clear face. Only approved members get their ID card, tick and QR verification.</p>
         {mayDecide ? (cardsToReview.length ? cardsToReview.map(m => <CardReview key={m.id} m={m} onDone={onChange} />) : <p className="empty">No card is waiting for review.</p>) : <p className="muted small">A master or super admin reviews cards.</p>}
       </div>
+      ) : null}
 
-      {photoChanges.length ? (
+      {tab === 'photos' ? (
         <div className="card">
           <h2>
-            Card photo changes <span className="member-count">{photoChanges.length}</span>
+            Card photo changes {photoChanges.length ? <span className="member-count">{photoChanges.length}</span> : null}
           </h2>
-          {mayDecide ? photoChanges.map(m => <PhotoChange key={m.id} m={m} onDone={onChange} />) : <p className="muted small">A master or super admin reviews photo changes.</p>}
+          <p className="muted small">An approved member asked for a new photo on their card. Compare the old and new photo: approve only a real, clear face of the same person. Their card keeps the old photo until then.</p>
+          {mayDecide ? (photoChanges.length ? photoChanges.map(m => <PhotoChange key={m.id} m={m} onDone={onChange} />) : <p className="empty">No photo change is waiting.</p>) : <p className="muted small">A master or super admin reviews photo changes.</p>}
         </div>
       ) : null}
 
+      {tab === 'posts' ? (
       <div className="card">
         <h2>
           Posts to confirm {pending.length ? <span className="member-count">{pending.length}</span> : null}
         </h2>
         <PendingPosts list={pending} slots={slots} mayDecide={mayDecide} onChange={onChange} />
       </div>
+      ) : null}
 
+      {tab === 'offers' ? (
       <div className="card">
         <h2>
           Offers waiting for an answer {offered.length ? <span className="member-count">{offered.length}</span> : null}
@@ -456,7 +495,9 @@ function MembersView({ members, slots, onChange }) {
         <p className="muted small">The member sees the offer in the app's Parishad tab. Accepting makes them the holder; declining frees the post and they stay a member.</p>
         <OffersWaiting list={offered} mayDecide={mayDecide} onChange={onChange} />
       </div>
+      ) : null}
 
+      {tab === 'all' ? (
       <div className="card">
         <h2>All members</h2>
         <div className="filters">
@@ -537,6 +578,7 @@ function MembersView({ members, slots, onChange }) {
         )}
         {shown.length > 500 ? <p className="muted small">Showing 500 of {shown.length}; search or filter to narrow down. The CSV has all of them.</p> : null}
       </div>
+      ) : null}
     </>
   );
 }

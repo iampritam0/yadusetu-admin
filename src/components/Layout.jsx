@@ -52,7 +52,7 @@ export const NAV = [
   {
     group: 'People',
     items: [
-      { to: '/members', label: 'Parishad members', icon: 'users', badge: 'posts', hint: 'vishwa yadav parishad membership posts approve office bearer' },
+      { to: '/members', label: 'Parishad members', icon: 'users', badge: 'parishad', hint: 'vishwa yadav parishad card photo change membership posts approve office bearer' },
       { to: '/users', label: 'App users', icon: 'users', min: 'master', hint: 'block add remove' },
       { to: '/admins', label: 'Admins & roles', icon: 'key', min: 'super' },
     ],
