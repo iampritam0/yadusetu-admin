@@ -74,6 +74,24 @@ export function checklist(form) {
   return checks;
 }
 
+// The app turns 'upcoming' into 'completed' by itself once the day is over (India time), so the
+// panel stores only what a date cannot tell: postponed or cancelled. (It used to store 'past' for
+// a date already gone, which the app had no label for.)
+export const EVENT_STATUSES = { upcoming: 'Scheduled (shows Upcoming, then Completed after the day)', postponed: 'Postponed', cancelled: 'Cancelled' };
+export const eventStatusOf = form => (form.eventStatus === 'postponed' || form.eventStatus === 'cancelled' ? form.eventStatus : 'upcoming');
+
+// What the app shows for an event today, the same rule as the app's utils/eventStatus.js: after
+// its last day (India time) an upcoming event is completed; postponed and cancelled stay.
+const IST_DAY = ms => Math.floor((ms + 330 * 60 * 1000) / 86400000);
+export function eventWhen(event, now = new Date()) {
+  const raw = event?.status ?? 'upcoming';
+  if (raw === 'postponed' || raw === 'cancelled' || raw === 'completed') return raw;
+  const last = Date.parse(event?.end ?? event?.start ?? '');
+  if (Number.isNaN(last)) return 'upcoming';
+  return IST_DAY(last) < IST_DAY(now.getTime()) ? 'completed' : 'upcoming';
+}
+export const EVENT_WHEN = { upcoming: 'Upcoming', completed: 'Completed', postponed: 'Postponed', cancelled: 'Cancelled' };
+
 export function toAppItem(form) {
   if (form.raw) {
     const sources = (form.sources ?? []).filter(s => s.url);
@@ -111,7 +129,7 @@ export function toAppItem(form) {
   } else if (form.type === 'news') {
     item = { ...common, type: 'news', icon: 'news', title: fill(form.title), summary: fill(form.summary), time: fill(form.time), body, original: { publisher: form.originalPublisher || '', title: form.title?.en || '', url: form.originalUrl, publishedAt: fill(form.time), addedAt: { en: new Date().toDateString(), hi: new Date().toDateString() } } };
   } else if (form.type === 'event') {
-    item = { ...common, type: 'event', icon: 'calendar', title: fill(form.title), summary: fill(form.summary), body, event: { start: form.eventDate, status: new Date(form.eventDate) > new Date() ? 'upcoming' : 'past', venue: fill(form.venue), organiser: fill(form.organiser), query: form.venue?.en || '' } };
+    item = { ...common, type: 'event', icon: 'calendar', title: fill(form.title), summary: fill(form.summary), body, event: { start: form.eventDate, status: eventStatusOf(form), venue: fill(form.venue), organiser: fill(form.organiser), query: form.venue?.en || '' } };
   } else {
     item = { ...common, type: 'article', icon: 'scroll', era: 'modern', evidence: form.evidence, title: fill(form.title), summary: fill(form.summary), body, image };
   }

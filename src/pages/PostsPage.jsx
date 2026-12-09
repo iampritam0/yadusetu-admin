@@ -1,12 +1,14 @@
 // Posts and Live: what the app shows in Updates → Posts. A post is text with up to 5 photos or a
 // YouTube video. Live puts a red LIVE banner on the app's Home and Updates screens and plays the
 // YouTube live stream inside the app. Masters and super admins publish (updates/* rules).
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { Tr } from '../i18n';
 import { useSession } from '../App';
 import { MAX_POSTS, can, endLive, getPostsDoc, removePost, savePost, startLive, uploadHomeImage, youtubeId } from '../services/data';
 import { Bilingual, Loadable, useLoad, when } from '../components/ui';
 import { ask, Notice } from '../components/feedback';
+import PhonePreview from '../components/PhonePreview';
+import logo from '../assets/logo.png';
 
 const MAX_PHOTOS = 5;
 const TEXT_LIMIT = 1500;
@@ -25,6 +27,71 @@ export function postProblems(post) {
   if (name && !/^https:\/\/\S+$/.test(url)) problems.push('Original post link must start with https://');
   if (url && !name) problems.push('Write whose post this is (organisation name)');
   return problems;
+}
+
+// The post as the app's Updates → Posts card draws it (app/src/components/posts/PostCard.jsx):
+// logo and name, "From …", text folded after 4 lines with Read more, square photos that swipe
+// (1/N), or the YouTube picture with a red play button, and the link to the original post.
+const POST_WORDS = {
+  en: { from: name => `From ${name}`, now: 'Just now', more: 'Read more', less: 'Read less', original: name => `See the original post by ${name}` },
+  hi: { from: name => `${name} से`, now: 'अभी', more: 'और पढ़ें', less: 'कम पढ़ें', original: name => `${name} की मूल पोस्ट देखें` },
+};
+export function PostPreview({ post, lang }) {
+  const w = POST_WORDS[lang];
+  const text = (post.text[lang] || post.text.en || post.text.hi || '').trim();
+  const id = youtubeId(post.video);
+  const name = (post.sourceName ?? '').trim();
+  const [page, setPage] = useState(0);
+  const [open, setOpen] = useState(false);
+  const [folds, setFolds] = useState(false);
+  const ref = useRef(null);
+  const shown = Math.min(page, Math.max(0, post.images.length - 1));
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el && !open) setFolds(el.scrollHeight > el.clientHeight + 1);
+  }, [text, open]);
+  if (!text && !post.images.length && !id) return <p className="muted small">Write the post to see it here.</p>;
+  return (
+    <div className="pp-card">
+      <div className="pp-head">
+        <span className="pp-avatar">
+          <img src={logo} alt="" />
+        </span>
+        <div>
+          <b>YaduSetu</b>
+          <div className="pp-meta">{name ? `${w.from(name)} · ` : ''}{w.now}</div>
+        </div>
+      </div>
+      {text ? (
+        <>
+          <p ref={ref} className={`pp-text ${open ? '' : 'folded'}`}>{text}</p>
+          {folds || open ? (
+            <button type="button" className="pp-more" onClick={() => setOpen(o => !o)}>
+              {open ? w.less : w.more}
+            </button>
+          ) : null}
+        </>
+      ) : null}
+      {post.images.length ? (
+        <div className="pp-photo" style={{ '--bg': `url("${post.images[shown]}")` }}>
+          <img src={post.images[shown]} alt="" />
+          {post.images.length > 1 ? (
+            <>
+              <span className="pp-count">{shown + 1}/{post.images.length}</span>
+              <button type="button" className="pp-nav prev" disabled={shown === 0} onClick={() => setPage(shown - 1)} aria-label="Previous photo">‹</button>
+              <button type="button" className="pp-nav next" disabled={shown === post.images.length - 1} onClick={() => setPage(shown + 1)} aria-label="Next photo">›</button>
+            </>
+          ) : null}
+        </div>
+      ) : id ? (
+        <div className="pp-video">
+          <img src={thumb(id)} alt="" />
+          <span className="pp-play">▶</span>
+        </div>
+      ) : null}
+      {name ? <div className="pp-original">↗ {w.original(name)}</div> : !post.images.length && !id ? <div style={{ height: 10 }} /> : null}
+    </div>
+  );
 }
 
 function LiveCard({ live, onChange, mayPublish }) {
@@ -236,6 +303,7 @@ export default function PostsPage() {
           <span className="muted small">For a post taken from another organisation's Facebook or Instagram page. Share their photos only with their permission; the app names them and links to the original.</span>
         </fieldset>
         <div className="editor-rail">
+          <PhonePreview title="How it looks in the app">{lang => <PostPreview post={post} lang={lang} />}</PhonePreview>
           {problems.length ? <ul className="checks">{problems.map(p => <li key={p} className="no">✗ {p}</li>)}</ul> : null}
           {mayPublish ? (
             <button className="btn primary" disabled={busy || problems.length > 0} onClick={publish}>

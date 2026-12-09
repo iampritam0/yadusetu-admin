@@ -94,6 +94,7 @@ export function reviewFields(form) {
   out.Image = form.image?.uri ? `${form.image.uri} (${form.image.credit || 'no credit'}, ${form.image.licence || 'no licence'})` : '';
   if (form.originalUrl) out['Original article'] = form.originalUrl;
   if (form.eventDate) out['Event date'] = form.eventDate;
+  if (form.type === 'event') out['Event status'] = form.eventStatus ?? 'upcoming';
   return out;
 }
 

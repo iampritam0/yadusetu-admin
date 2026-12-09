@@ -6,7 +6,7 @@ import { MODULES, can, getCatalog, getContent, hideItem, listMedia, mediaComplet
 import PhonePreview from '../components/PhonePreview';
 import { loadLocalDraft, saveLocalDraft, clearLocalDraft } from '../services/localDraft';
 import { findDuplicates } from '../services/duplicates';
-import { EVIDENCE, TYPES, checklist } from '../services/appItem';
+import { EVENT_STATUSES, EVIDENCE, TYPES, checklist } from '../services/appItem';
 import { Bilingual, StatusPill } from '../components/ui';
 import { ask, Notice } from '../components/feedback';
 
@@ -216,6 +216,16 @@ export default function ContentEditorPage() {
             <div className="field">
               <label>Date and time *</label>
               <input type="datetime-local" value={form.eventDate ?? ''} onChange={e => set('eventDate', e.target.value)} />
+            </div>
+            <div className="field">
+              <label>Status</label>
+              <select value={form.eventStatus ?? 'upcoming'} onChange={e => set('eventStatus', e.target.value)}>
+                {Object.entries(EVENT_STATUSES).map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
             </div>
             <Bilingual label="Venue" value={form.venue} onChange={v => set('venue', v)} />
             <Bilingual label="Organiser" value={form.organiser} onChange={v => set('organiser', v)} />
