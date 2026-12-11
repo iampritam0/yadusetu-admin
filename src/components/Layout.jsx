@@ -42,6 +42,7 @@ export const NAV = [
   {
     group: 'What the app shows',
     items: [
+      { to: '/quiz', label: 'Daily quiz', icon: 'sparkle', badge: 'quiz', hint: 'quiz sawal question champion winner instagram streak' },
       { to: '/posts', label: 'Posts & Live', icon: 'send', min: 'master', hint: 'post photo video youtube live stream updates' },
       { to: '/home-screen', label: 'Home screen', icon: 'home', min: 'master', hint: 'banner poster hero poll thought' },
       { to: '/special-days', label: 'Special days', icon: 'calendar', min: 'master', hint: 'shaurya diwas festival' },

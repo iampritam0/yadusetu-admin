@@ -33,6 +33,7 @@ const MediaPage = lazy(() => import('./pages/MediaPage'));
 const UsersPage = lazy(() => import('./pages/UsersPage'));
 const MembersPage = lazy(() => import('./pages/MembersPage'));
 const PopulationPage = lazy(() => import('./pages/PopulationPage'));
+const QuizPage = lazy(() => import('./pages/QuizPage'));
 const VillagesPage = lazy(() => import('./pages/VillagesPage'));
 const GaushalaPage = lazy(() => import('./pages/GaushalaPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
@@ -86,6 +87,7 @@ export default function App() {
           <Route path="members" element={<MembersPage />} />
           <Route path="population" element={<PopulationPage />} />
           <Route path="villages" element={<VillagesPage />} />
+          <Route path="quiz" element={<QuizPage />} />
           <Route path="gaushala" element={<GaushalaPage />} />
           <Route path="queue" element={<QueuePage />} />
           <Route path="reports" element={<ReportsPage />} />

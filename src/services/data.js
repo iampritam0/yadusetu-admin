@@ -64,16 +64,18 @@ export async function getAdmin(uid) {
 const countOf = async q => (await getCountFromServer(q)).data().count;
 export async function badgeCounts() {
   const members = field => countOf(query(collection(db, 'members'), where(field, '==', 'pending'))).catch(() => 0);
-  const [reports, queue, review, cards, photos, posts] = await Promise.all([
+  const [reports, queue, review, cards, photos, posts, champion] = await Promise.all([
     countOf(query(collection(db, 'reports'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'reviewQueue'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'content'), where('status', '==', 'review'))),
     members('cardStatus'),
     members('photoChange'),
     members('postStatus'),
+    // Only the newest champion can still be shown, so older unanswered ones are not counted.
+    listChampions().then(([c]) => (c?.status === 'pending' ? 1 : 0)).catch(() => 0),
   ]);
   // The Parishad menu item counts everything waiting there: new cards, photo changes and posts.
-  return { reports, queue, review, parishad: cards + photos + posts };
+  return { reports, queue, review, parishad: cards + photos + posts, quiz: champion };
 }
 
 export async function counts() {
@@ -797,3 +799,30 @@ export function parseCsv(text) {
   if (row.some(c => c.trim())) out.push(row);
   return out;
 }
+
+// ---------- Daily quiz (quizQuestions/{id}; functions/quiz.js in the yadusetu repo) ----------
+export const newQuizId = () => `q-${doc(collection(db, 'quizQuestions')).id}`;
+export function quizProblems(v) {
+  const p = [];
+  if (!v.q?.en?.trim() || !v.q?.hi?.trim()) p.push('Question in Hindi and English');
+  const options = v.options ?? [];
+  if (options.length !== 4 || options.some(o => !o?.en?.trim() || !o?.hi?.trim())) p.push('All 4 options in Hindi and English');
+  else if (new Set(options.map(o => o.en.trim().toLowerCase())).size < 4) p.push('Two options are the same');
+  if (!v.source?.trim()) p.push('Source');
+  return p;
+}
+export const listQuizQuestions = async () => rows(await getDocs(collection(db, 'quizQuestions')));
+export const saveQuizQuestions = (list, note = '') =>
+  audited(list.length === 1 ? 'quiz.save' : 'quiz.import', list.length === 1 ? `quizQuestions/${list[0].id}` : `quizQuestions (${list.length})`, (batch, auditId) => {
+    list.forEach(({ id, q, options, answer, fact, source, itemId, topic, status, usedOn }) =>
+      batch.set(doc(db, 'quizQuestions', id), { q, options, answer, fact: fact?.en || fact?.hi ? fact : null, source: source ?? '', itemId: itemId ?? '', topic: topic ?? '', status, usedOn: usedOn ?? null, updatedBy: auth.currentUser.uid, updatedAt: serverTimestamp(), auditId }),
+    );
+  }, note);
+export async function setQuizStatus(ids, status) {
+  for (let i = 0; i < ids.length; i += 400) {
+    const part = ids.slice(i, i + 400);
+    await audited(`quiz.${status}`, part.length === 1 ? `quizQuestions/${part[0]}` : `quizQuestions (${part.length})`, (batch, auditId) => part.forEach(id => batch.update(doc(db, 'quizQuestions', id), { status, auditId })));
+  }
+}
+export const removeQuizQuestion = id => audited('quiz.remove', `quizQuestions/${id}`, batch => batch.delete(doc(db, 'quizQuestions', id)));
+export const listChampions = async () => rows(await getDocs(query(collection(db, 'quizChampions'), orderBy('date', 'desc'), limit(1))));
