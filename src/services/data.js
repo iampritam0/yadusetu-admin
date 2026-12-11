@@ -64,7 +64,7 @@ export async function getAdmin(uid) {
 const countOf = async q => (await getCountFromServer(q)).data().count;
 export async function badgeCounts() {
   const members = field => countOf(query(collection(db, 'members'), where(field, '==', 'pending'))).catch(() => 0);
-  const [reports, queue, review, cards, photos, posts, champion] = await Promise.all([
+  const [reports, queue, review, cards, photos, posts, champion, profiles] = await Promise.all([
     countOf(query(collection(db, 'reports'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'reviewQueue'), where('status', '==', 'open'))),
     countOf(query(collection(db, 'content'), where('status', '==', 'review'))),
@@ -73,9 +73,10 @@ export async function badgeCounts() {
     members('postStatus'),
     // Only the newest champion can still be shown, so older unanswered ones are not counted.
     listChampions().then(([c]) => (c?.status === 'pending' ? 1 : 0)).catch(() => 0),
+    countOf(query(collection(db, 'profileRequests'), where('status', '==', 'pending'))).catch(() => 0),
   ]);
   // The Parishad menu item counts everything waiting there: new cards, photo changes and posts.
-  return { reports, queue, review, parishad: cards + photos + posts, quiz: champion };
+  return { reports, queue, review, parishad: cards + photos + posts, quiz: champion, profiles };
 }
 
 export async function counts() {
@@ -186,6 +187,19 @@ export async function publishModule(module, note) {
 
 // ---------- Review queue (scheduled discovery) ----------
 export const listQueue = async () => rows(await getDocs(query(collection(db, 'reviewQueue'), where('status', '==', 'open'), orderBy('foundAt', 'desc'), limit(200))));
+// "Add your profile" requests from the app (profileRequests/{uid}); the form is JSON in `json`.
+export const listProfileRequests = async () =>
+  rows(await getDocs(query(collection(db, 'profileRequests'), orderBy('updatedAt', 'desc'), limit(300)))).map(r => {
+    let form = {};
+    try {
+      form = JSON.parse(r.json);
+    } catch {}
+    return { ...r, form };
+  });
+export const resolveProfileRequest = (uid, status, { note = '', contentId } = {}) =>
+  audited(`profileRequest.${status}`, `profileRequests/${uid}`, (batch, auditId) =>
+    batch.update(doc(db, 'profileRequests', uid), { status, reviewNote: note, reviewedBy: auth.currentUser.uid, reviewedAt: serverTimestamp(), ...(contentId ? { contentId } : {}), auditId }),
+  );
 export const resolveQueue = (id, status) => audited(`queue.${status}`, `reviewQueue/${id}`, (batch, auditId) => batch.update(doc(db, 'reviewQueue', id), { status, auditId }));
 
 // ---------- Reports from the app ----------

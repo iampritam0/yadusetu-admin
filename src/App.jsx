@@ -18,6 +18,7 @@ const AppItemsPage = lazy(() => import('./pages/AppItemsPage'));
 const ItemEditorPage = lazy(() => import('./pages/ItemEditorPage'));
 const CategoriesPage = lazy(() => import('./pages/CategoriesPage'));
 const QueuePage = lazy(() => import('./pages/QueuePage'));
+const ProfileRequestsPage = lazy(() => import('./pages/ProfileRequestsPage'));
 const ReportsPage = lazy(() => import('./pages/ReportsPage'));
 const AppConfigPage = lazy(() => import('./pages/AppConfigPage'));
 const BrandingPage = lazy(() => import('./pages/BrandingPage'));
@@ -105,6 +106,7 @@ export default function App() {
           <Route path="quiz" element={<QuizPage />} />
           <Route path="gaushala" element={<GaushalaPage />} />
           <Route path="queue" element={<QueuePage />} />
+          <Route path="profile-requests" element={<ProfileRequestsPage />} />
           <Route path="reports" element={<ReportsPage />} />
           <Route path="home-screen" element={<HomeScreenPage />} />
           <Route path="special-days" element={<SpecialDaysPage />} />

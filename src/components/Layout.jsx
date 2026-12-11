@@ -37,6 +37,7 @@ export const NAV = [
       { to: '/review', label: 'Waiting for approval', icon: 'check', badge: 'review', hint: 'review queue approve' },
       { to: '/reports', label: 'Reports from users', icon: 'flag', badge: 'reports' },
       { to: '/queue', label: 'Found on the internet', icon: 'inbox', badge: 'queue', hint: 'discovery queue' },
+      { to: '/profile-requests', label: 'Profile requests', icon: 'users', badge: 'profiles', hint: 'add your profile influencer creator instagram youtube ias ips officer followers' },
     ],
   },
   {

@@ -14,12 +14,16 @@ const blank = (params) => ({
   id: '',
   module: params.get('module') || 'history',
   type: params.get('module') === 'news' ? 'news' : params.get('module') === 'personalities' ? 'personality' : 'article',
-  category: '',
+  category: params.get('category') || '',
+  status: params.get('status') || undefined,
   evidence: '',
   title: { en: params.get('title') || '', hi: '' },
-  summary: { en: '', hi: '' },
-  body: [{ en: '', hi: '' }],
-  sources: params.get('url') ? [{ title: params.get('source') || params.get('title') || '', url: params.get('url'), publisher: '', year: '' }] : [{ title: '', url: '', publisher: '', year: '' }],
+  // A profile request (Profile requests page) also brings the one-line role, the text and its links.
+  summary: { en: params.get('role') || '', hi: '' },
+  body: [{ en: params.get('about') || '', hi: '' }],
+  sources: params.get('links')
+    ? JSON.parse(params.get('links')).map(l => ({ title: l.title, url: l.url, publisher: l.publisher || '', year: 'Online' }))
+    : params.get('url') ? [{ title: params.get('source') || params.get('title') || '', url: params.get('url'), publisher: '', year: '' }] : [{ title: '', url: '', publisher: '', year: '' }],
   image: { uri: '', credit: '', licence: '', page: '' },
   originalUrl: params.get('module') === 'news' ? params.get('url') || '' : '',
 });
