@@ -419,3 +419,29 @@ h2.mt { margin-top: 20px; }
 .pp-video img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .pp-play { position: relative; width: 40px; height: 40px; border-radius: 50%; background: var(--danger); color: #fff; display: grid; place-items: center; font-size: 15px; }
 .pp-original { padding: 8px 10px; font-size: 11px; font-weight: 600; color: var(--saffron-deep); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+/* Public pages: privacy policy, terms, account deletion (PublicPages.jsx). */
+.public { min-height: 100vh; display: flex; flex-direction: column; background: #fffaf2; color: #1f2a37; }
+.public-head { display: flex; align-items: center; gap: 12px; padding: 14px 20px; background: #12294a; color: #fff; }
+.public-logo { width: 40px; height: 40px; border-radius: 50%; border: 2px solid #f4c542; }
+.public-brand { display: flex; flex-direction: column; flex: 1; }
+.public-brand b { font-size: 18px; }
+.public-brand span { font-size: 13px; color: #f4c542; }
+.public-lang { display: flex; background: rgba(255, 255, 255, 0.12); border-radius: 999px; padding: 3px; }
+.public-lang button { border: 0; background: transparent; color: #fff; padding: 6px 12px; border-radius: 999px; font: inherit; font-size: 13px; cursor: pointer; }
+.public-lang button.on { background: #e07b14; }
+.public-body { width: 100%; max-width: 760px; margin: 0 auto; padding: 24px 20px 40px; line-height: 1.65; }
+.public-body h1 { font-size: 26px; color: #12294a; margin: 0 0 6px; }
+.public-body h2 { font-size: 17px; color: #b35a08; margin: 22px 0 6px; }
+.public-body ul { padding-left: 20px; }
+.public-muted { color: #5c6670; font-size: 14px; }
+.public-note { display: inline-block; background: #fdebd8; color: #8a4a06; border-radius: 8px; padding: 4px 10px; font-size: 13px; }
+.public-card { margin-top: 22px; display: flex; flex-direction: column; gap: 10px; max-width: 420px; padding: 18px; background: #fff; border: 1px solid #e3d9c8; border-radius: 14px; }
+.public-card input[type='text'], .public-card input:not([type]) , .public-card input[inputmode] { padding: 10px 12px; border: 1px solid #e3d9c8; border-radius: 10px; font-size: 16px; }
+.public-card .btn { justify-content: center; }
+.public-check { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; }
+.public-ok { color: #1f7a3d; font-weight: 600; }
+.public-foot { display: flex; gap: 18px; justify-content: center; padding: 18px; border-top: 1px solid #e3d9c8; font-size: 14px; }
+.public-foot a { color: #b35a08; }
+.public-card .btn.danger { background: #c62828; border-color: #c62828; color: #fff; }
+.public-card .btn.danger:disabled { opacity: 0.5; }

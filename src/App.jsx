@@ -7,6 +7,7 @@ import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
 import VerifyPage from './pages/VerifyPage';
+import { DeleteAccountPage, LegalPublicPage } from './pages/PublicPages';
 
 // Pages load on first visit, so the login screen and dashboard open quickly.
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
@@ -38,6 +39,7 @@ const VillagesPage = lazy(() => import('./pages/VillagesPage'));
 const GaushalaPage = lazy(() => import('./pages/GaushalaPage'));
 const SettingsPage = lazy(() => import('./pages/SettingsPage'));
 
+const PUBLIC = /^\/(privacy|terms|delete-account)\/?$/;
 const Session = createContext(null);
 export const useSession = () => useContext(Session);
 
@@ -48,6 +50,8 @@ export default function App() {
   useEffect(() => {
     if (!configured) return undefined;
     return onAuthStateChanged(auth, async user => {
+      // Public pages sign ordinary app users in (account deletion): never treat them as admins.
+      if (PUBLIC.test(window.location.pathname.slice(import.meta.env.BASE_URL.length - 1))) return;
       if (!user) {
         setSession(s => ({ loading: false, user: null, admin: null, error: s.error }));
         return;
@@ -66,6 +70,10 @@ export default function App() {
   // The QR code on a member's ID card opens /verify/<member no.>: public, no sign-in.
   const verify = pathname.match(/^\/verify\/([^/]+)\/?$/);
   if (verify) return <VerifyPage memberId={verify[1]} />;
+  // Privacy policy, terms and account deletion: public pages Google Play links to.
+  if (/^\/privacy\/?$/.test(pathname)) return <LegalPublicPage kind="privacy" />;
+  if (/^\/terms\/?$/.test(pathname)) return <LegalPublicPage kind="terms" />;
+  if (/^\/delete-account\/?$/.test(pathname)) return <DeleteAccountPage />;
   if (!configured) return <SetupPage />;
   if (session.loading) return <div className="center muted">Loading…</div>;
   if (!session.user) return <LoginPage error={session.error} />;
