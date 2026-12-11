@@ -1,4 +1,4 @@
-import { createContext, lazy, useContext, useEffect, useState } from 'react';
+import { createContext, lazy, useCallback, useContext, useEffect, useState } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
 import { onAuthStateChanged } from 'firebase/auth';
 import { auth, configured, logOut } from './services/firebase';
@@ -7,6 +7,7 @@ import Layout from './components/Layout';
 import LoginPage from './pages/LoginPage';
 import SetupPage from './pages/SetupPage';
 import VerifyPage from './pages/VerifyPage';
+import { useSessionTimeout } from './services/sessionTimeout';
 import { DeleteAccountPage, LegalPublicPage } from './pages/PublicPages';
 
 // Pages load on first visit, so the login screen and dashboard open quickly.
@@ -66,6 +67,12 @@ export default function App() {
       setSession({ loading: false, user, admin, error: null });
     });
   }, []);
+
+  // Audit H7: sign out after 30 idle minutes or 12 hours. onAuthStateChanged then clears the session.
+  const expire = useCallback(reason => {
+    logOut().finally(() => setSession({ loading: false, user: null, admin: null, error: reason }));
+  }, []);
+  useSessionTimeout(session.user, expire);
 
   // The QR code on a member's ID card opens /verify/<member no.>: public, no sign-in.
   const verify = pathname.match(/^\/verify\/([^/]+)\/?$/);

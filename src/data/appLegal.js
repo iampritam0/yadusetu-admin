@@ -4,7 +4,7 @@
 
 // Terms of use and privacy policy, written to match what the app does today (10 Dec 2026):
 // phone sign-in on Firebase, profile photo on the server, the optional Vishwa Yadav Parishad
-// membership with an Aadhaar check, the daily quiz, polls, reports and AdMob ads. Written with the Digital Personal
+// membership with an Aadhaar check, the daily quiz, polls, reports, AdMob ads and Crashlytics crash reports. Written with the Digital Personal
 // Data Protection Act, 2023 in mind. Someone qualified should still review it before release; the
 // admin panel's "Privacy & terms" page can replace it and mark it final.
 //
@@ -76,8 +76,8 @@ export const PRIVACY = [
   s(
     b('Who we share data with', 'हम डेटा किसके साथ साझा करते हैं'),
     b(
-      'We do not sell your personal data, and we do not give it to any political party, candidate or marketer. We use these service providers to run the app: Google Firebase (sign-in, database and file storage), HanuOTP (OTP SMS) and Google AdMob (ads). We may disclose data if the law or a lawful order of a court or government authority requires it.',
-      'हम आपका निजी डेटा नहीं बेचते, और न ही किसी राजनीतिक दल, उम्मीदवार या विज्ञापनदाता को देते हैं। ऐप चलाने के लिए हम इन सेवा प्रदाताओं का उपयोग करते हैं: Google Firebase (साइन-इन, डेटाबेस और फ़ाइल भंडार), HanuOTP (OTP SMS) और Google AdMob (विज्ञापन)। अगर क़ानून या किसी अदालत या सरकारी प्राधिकरण का वैध आदेश माँगे, तो हम डेटा दे सकते हैं।',
+      'We do not sell your personal data, and we do not give it to any political party, candidate or marketer. We use these service providers to run the app: Google Firebase (sign-in, database, file storage and crash reports), HanuOTP (OTP SMS) and Google AdMob (ads). If the app crashes, Firebase Crashlytics receives a crash report: the phone model, Android version, app version and where in the app it failed. It does not include your name, number or messages. We may disclose data if the law or a lawful order of a court or government authority requires it.',
+      'हम आपका निजी डेटा नहीं बेचते, और न ही किसी राजनीतिक दल, उम्मीदवार या विज्ञापनदाता को देते हैं। ऐप चलाने के लिए हम इन सेवा प्रदाताओं का उपयोग करते हैं: Google Firebase (साइन-इन, डेटाबेस, फ़ाइल भंडार और क्रैश रिपोर्ट), HanuOTP (OTP SMS) और Google AdMob (विज्ञापन)। ऐप क्रैश होने पर Firebase Crashlytics को क्रैश रिपोर्ट मिलती है: फ़ोन का मॉडल, Android संस्करण, ऐप संस्करण और ऐप में कहाँ गड़बड़ हुई। इसमें आपका नाम, नंबर या संदेश नहीं होते। अगर क़ानून या किसी अदालत या सरकारी प्राधिकरण का वैध आदेश माँगे, तो हम डेटा दे सकते हैं।',
     ),
   ),
   s(
