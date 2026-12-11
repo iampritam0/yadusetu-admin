@@ -1,0 +1,1 @@
+const r=t=>`yadusetu-admin.draft.${t}`;function c(t,a){try{localStorage.setItem(r(t),JSON.stringify({at:Date.now(),form:a}))}catch{}}function e(t){try{const a=localStorage.getItem(r(t));return a?JSON.parse(a):null}catch{return null}}function o(t){try{localStorage.removeItem(r(t))}catch{}}export{o as c,e as l,c as s};
