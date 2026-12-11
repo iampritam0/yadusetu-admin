@@ -222,6 +222,18 @@ export async function uploadHomeImage(file, folder = 'home') {
   return getDownloadURL(target);
 }
 
+// The sponsor's corner video: an MP4 up to 8 MB, stored at sponsor/{id}.mp4 (public read; only admins
+// who can publish may write). Phones keep a copy after the first play, so a short, small clip keeps
+// the free storage allowance (about 1 GB of downloads a day) for many people.
+export async function uploadSponsorVideo(file) {
+  if (file?.type !== 'video/mp4') throw new Error('Choose an MP4 video.');
+  if (file.size > 8 * 1024 * 1024) throw new Error('The video is larger than 8 MB. Use a shorter or smaller clip (about 15 seconds).');
+  const path = `sponsor/${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}.mp4`;
+  const target = storageRef(storage, path);
+  await uploadBytes(target, file, { contentType: 'video/mp4', cacheControl: 'public, max-age=31536000' });
+  return getDownloadURL(target);
+}
+
 export async function getHomeConfig() {
   const snap = await getDoc(doc(db, 'config', 'home'));
   return snap.exists() ? JSON.parse(snap.data().json) : {};

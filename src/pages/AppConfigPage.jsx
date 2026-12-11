@@ -1,6 +1,6 @@
 import { Tr } from '../i18n';
 import { useEffect, useState } from 'react';
-import { MODULES, getAppConfig, saveAppConfig, moduleName } from '../services/data';
+import { MODULES, getAppConfig, saveAppConfig, moduleName, uploadSponsorVideo } from '../services/data';
 import { Bilingual, Skeleton } from '../components/ui';
 import { ask, Notice } from '../components/feedback';
 
@@ -31,6 +31,7 @@ export function linkProblem(key, value) {
 export default function AppConfigPage() {
   const [config, setConfig] = useState(null);
   const [message, setMessage] = useState(null);
+  const [uploading, setUploading] = useState(false);
   useEffect(() => {
     getAppConfig().then(setConfig).catch(e => setMessage(e.message));
   }, []);
@@ -71,8 +72,30 @@ export default function AppConfigPage() {
         </label>
         <div className="grid2">
           <div className="field">
-            <label>Sponsor video address (https, MP4). While set, AdMob banners stay off.</label>
-            <input value={config.sponsorVideo?.url ?? ''} onChange={e => set('sponsorVideo', e.target.value ? { ...config.sponsorVideo, url: e.target.value } : null)} placeholder="https://…/video.mp4" />
+            <label>Sponsor video (MP4, up to 8 MB, about 15 seconds). It plays silently in the bottom-left corner, can be closed, and moves aside for Google ads.</label>
+            <input type="file" accept="video/mp4" disabled={uploading} onChange={async e => {
+              const file = e.target.files?.[0];
+              e.target.value = '';
+              if (!file) return;
+              setUploading(true);
+              try {
+                const url = await uploadSponsorVideo(file);
+                set('sponsorVideo', { ...config.sponsorVideo, url });
+                setMessage('Video uploaded. Press Save to show it in the app.');
+              } catch (err) {
+                setMessage(`Not uploaded: ${err.message}`);
+              } finally {
+                setUploading(false);
+              }
+            }} />
+            {uploading ? <small>Uploading…</small> : null}
+            <input value={config.sponsorVideo?.url ?? ''} onChange={e => set('sponsorVideo', e.target.value ? { ...config.sponsorVideo, url: e.target.value } : null)} placeholder="or paste an https://…/video.mp4 address" />
+            {config.sponsorVideo?.url ? (
+              <>
+                <video src={config.sponsorVideo.url} muted loop autoPlay playsInline style={{ width: 240, borderRadius: 8, marginTop: 8 }} />
+                <button type="button" className="btn ghost" onClick={() => set('sponsorVideo', null)}>Remove video</button>
+              </>
+            ) : null}
           </div>
           <div className="field">
             <label>Sponsor name</label>
