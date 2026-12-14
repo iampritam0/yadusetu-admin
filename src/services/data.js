@@ -252,11 +252,17 @@ export async function getHomeConfig() {
   const snap = await getDoc(doc(db, 'config', 'home'));
   return snap.exists() ? JSON.parse(snap.data().json) : {};
 }
-// Home screen and Special days share config/home; each page keeps what the other one saved.
+// Home screen, Special days and Rashifal share config/home; each page keeps what the others saved.
 const writeHome = home => audited('home.update', 'config/home', (batch, auditId) => batch.set(doc(db, 'config', 'home'), { json: JSON.stringify(home), auditId }));
 export async function saveHomeConfig(home) {
   const latest = await getHomeConfig();
-  return writeHome({ ...home, specialDays: latest.specialDays });
+  return writeHome({ ...home, specialDays: latest.specialDays, rashifal: latest.rashifal });
+}
+// The day's own rashifal text for some signs: { date: 'YYYY-MM-DD', text: { mesha: { en, hi } } }.
+// The app shows it on that date only; other signs keep the automatic Chandra gochar text.
+export async function saveRashifal(rashifal) {
+  const latest = await getHomeConfig();
+  return writeHome({ ...latest, rashifal });
 }
 export async function saveSpecialDays(specialDays) {
   const latest = await getHomeConfig();
