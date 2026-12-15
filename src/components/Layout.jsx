@@ -48,6 +48,7 @@ export const NAV = [
       { to: '/home-screen', label: 'Home screen', icon: 'home', min: 'master', hint: 'banner poster hero poll thought' },
       { to: '/special-days', label: 'Special days', icon: 'calendar', min: 'master', hint: 'shaurya diwas festival' },
       { to: '/rashifal', label: 'Rashifal', icon: 'sparkle', min: 'master', hint: 'panchang rashi horoscope rashifal jyotish' },
+      { to: '/local-news', label: 'Local news', icon: 'flag', min: 'master', hint: 'district zila khabar local news push blocked words' },
       { to: '/push', label: 'Send notification', icon: 'bell', min: 'master', hint: 'push broadcast' },
       { to: '/texts', label: 'App texts', icon: 'type', min: 'master', hint: 'words labels translate' },
       { to: '/legal', label: 'Privacy & terms', icon: 'shield', min: 'master' },

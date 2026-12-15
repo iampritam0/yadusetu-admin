@@ -256,13 +256,27 @@ export async function getHomeConfig() {
 const writeHome = home => audited('home.update', 'config/home', (batch, auditId) => batch.set(doc(db, 'config', 'home'), { json: JSON.stringify(home), auditId }));
 export async function saveHomeConfig(home) {
   const latest = await getHomeConfig();
-  return writeHome({ ...home, specialDays: latest.specialDays, rashifal: latest.rashifal });
+  return writeHome({ ...home, specialDays: latest.specialDays, rashifal: latest.rashifal, localNews: latest.localNews });
 }
 // The day's own rashifal text for some signs: { date: 'YYYY-MM-DD', text: { mesha: { en, hi } } }.
 // The app shows it on that date only; other signs keep the automatic Chandra gochar text.
 export async function saveRashifal(rashifal) {
   const latest = await getHomeConfig();
   return writeHome({ ...latest, rashifal });
+}
+// Local news (config/home → localNews): { enabled, push, blocked: [words] }. The app's Home card
+// and the 6 pm district push (functions/localNews.js) both follow it.
+export async function saveLocalNews(localNews) {
+  const latest = await getHomeConfig();
+  return writeHome({ ...latest, localNews });
+}
+// Districts people read local news for (seen in the last 30 days), and the last evening runs.
+export async function listNewsAreas() {
+  const since = new Date(Date.now() - 30 * 86400000);
+  return rows(await getDocs(query(collection(db, 'newsAreas'), where('seenAt', '>=', since), orderBy('seenAt', 'desc'), limit(1000))));
+}
+export async function listLocalNewsRuns() {
+  return rows(await getDocs(query(collection(db, 'localNewsRuns'), orderBy('date', 'desc'), limit(7))));
 }
 export async function saveSpecialDays(specialDays) {
   const latest = await getHomeConfig();
