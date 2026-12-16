@@ -9,7 +9,7 @@ import { Bilingual, Loadable, useLoad, when } from '../components/ui';
 import PhonePreview from '../components/PhonePreview';
 import { ask, Notice } from '../components/feedback';
 
-const TOPIC_LABEL = { news: 'News', events: 'Events', regiment: 'Ahir Regiment', onThisDay: 'On this day', app: 'App updates' };
+const TOPIC_LABEL = { news: 'News', events: 'Events', festival: 'Festivals', regiment: 'Ahir Regiment', onThisDay: 'On this day', app: 'App updates' };
 const LIMITS = { title: 65, body: 180 };
 const blank = () => ({ topic: 'news', title: { en: '', hi: '' }, body: { en: '', hi: '' }, link: {} });
 const pick = (text, lang) => (text ? text[lang] || text.en || text.hi || '' : '');
@@ -171,7 +171,7 @@ export default function PushPage() {
                     </td>
                     <td>{TOPIC_LABEL[row.topic] ?? row.topic}</td>
                     <td>
-                      <span className={`pill pill-${row.status === 'sent' ? 'published' : row.status === 'failed' ? 'removed' : 'review'}`}>{row.status}</span>
+                      <span className={`pill pill-${row.status === 'sent' ? 'published' : row.status === 'failed' || row.status === 'expired' ? 'removed' : 'review'}`}>{row.status}</span>
                       {row.error ? <div className="error small">{row.error}</div> : null}
                     </td>
                     <td className="small">{when(row.createdAt)}</td>

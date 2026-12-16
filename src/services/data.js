@@ -303,7 +303,7 @@ export async function saveTexts(patch, note = '') {
 // ---------- Push notifications ----------
 // One broadcast per India day: the outbox document id is the IST day number and the security
 // rules only allow creating that id, so a second broadcast the same day is refused.
-export const PUSH_TOPICS = ['news', 'events', 'regiment', 'onThisDay', 'app'];
+export const PUSH_TOPICS = ['news', 'events', 'festival', 'regiment', 'onThisDay', 'app'];
 export const istDayKey = (ms = Date.now()) => `day-${Math.floor((ms + 19_800_000) / 86_400_000)}`;
 const INBOX_SIZE = 30;
 
