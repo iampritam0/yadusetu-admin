@@ -220,6 +220,9 @@ export default function ContentEditorPage() {
             <div className="field">
               <label>Date and time *</label>
               <input type="datetime-local" value={form.eventDate ?? ''} onChange={e => set('eventDate', e.target.value)} />
+              <label className="small">
+                <input type="checkbox" checked={Boolean(form.eventRepeat)} onChange={e => set('eventRepeat', e.target.checked)} /> Every year on this date (the app moves it to next year after the day)
+              </label>
             </div>
             <div className="field">
               <label>Status</label>

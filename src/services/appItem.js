@@ -83,9 +83,12 @@ export const eventStatusOf = form => (form.eventStatus === 'postponed' || form.e
 // What the app shows for an event today, the same rule as the app's utils/eventStatus.js: after
 // its last day (India time) an upcoming event is completed; postponed and cancelled stay.
 const IST_DAY = ms => Math.floor((ms + 330 * 60 * 1000) / 86400000);
+// A yearly event (event.repeat === 'yearly', same date each year) is never completed: the app shows
+// its next date (app utils/eventStatus.js currentOccurrence).
 export function eventWhen(event, now = new Date()) {
   const raw = event?.status ?? 'upcoming';
   if (raw === 'postponed' || raw === 'cancelled' || raw === 'completed') return raw;
+  if (event?.repeat === 'yearly') return 'upcoming';
   const last = Date.parse(event?.end ?? event?.start ?? '');
   if (Number.isNaN(last)) return 'upcoming';
   return IST_DAY(last) < IST_DAY(now.getTime()) ? 'completed' : 'upcoming';
@@ -129,7 +132,7 @@ export function toAppItem(form) {
   } else if (form.type === 'news') {
     item = { ...common, type: 'news', icon: 'news', title: fill(form.title), summary: fill(form.summary), time: fill(form.time), body, original: { publisher: form.originalPublisher || '', title: form.title?.en || '', url: form.originalUrl, publishedAt: fill(form.time), addedAt: { en: new Date().toDateString(), hi: new Date().toDateString() } } };
   } else if (form.type === 'event') {
-    item = { ...common, type: 'event', icon: 'calendar', title: fill(form.title), summary: fill(form.summary), body, event: { start: form.eventDate, status: eventStatusOf(form), venue: fill(form.venue), organiser: fill(form.organiser), query: form.venue?.en || '' } };
+    item = { ...common, type: 'event', icon: 'calendar', title: fill(form.title), summary: fill(form.summary), body, event: { start: form.eventDate, ...(form.eventRepeat ? { repeat: 'yearly' } : {}), status: eventStatusOf(form), venue: fill(form.venue), organiser: fill(form.organiser), query: form.venue?.en || '' } };
   } else {
     item = { ...common, type: 'article', icon: 'scroll', era: 'modern', evidence: form.evidence, title: fill(form.title), summary: fill(form.summary), body, image };
   }
